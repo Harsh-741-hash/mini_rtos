@@ -1,0 +1,21 @@
+#ifndef TEST_H
+#define TEST_H
+
+/* Each test is a separate program: call test_start(), use CHECK(), and end
+   with test_pass(). The result reaches the PC as QEMU's exit code. */
+
+void test_start(void);
+__attribute__((noreturn)) void test_pass(void);
+__attribute__((noreturn)) void test_fail(const char *what);
+
+#define TEST_STR2(x) #x
+#define TEST_STR(x)  TEST_STR2(x)
+
+#define CHECK(cond)                                                     \
+    do {                                                                \
+        if (!(cond)) {                                                  \
+            test_fail(__FILE__ ":" TEST_STR(__LINE__) ": " #cond "\n"); \
+        }                                                               \
+    } while (0)
+
+#endif

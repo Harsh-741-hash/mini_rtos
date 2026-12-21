@@ -2,11 +2,20 @@
 
 A small preemptive RTOS kernel for the ARM Cortex-M3, written in C with a little assembly. It targets the `mps2-an385` board emulated by QEMU, so no hardware is needed to run it.
 
-**Status:** just started. The toolchain is set up and there is no kernel code yet.
+**Status:** early. It boots, prints over UART, reports faults and has a test runner. There is no scheduler yet.
+
+## Build and run
+
+```bash
+make        # build
+make run    # start it in QEMU (quit with Ctrl-A, then X)
+make test   # run every test in QEMU
+```
+
+Each test is a separate program. Some of them fail, hang or crash on purpose, to prove that the test runner notices.
 
 ## Planned
 
-- Boot code and UART output
 - Context switching with PendSV
 - Fixed-priority preemptive scheduler with a 1 kHz tick
 - Semaphores and message queues
@@ -25,7 +34,7 @@ Developed on Ubuntu 26.04 under WSL2 with:
 | GNU Make | 4.4.1 |
 
 ```bash
-sudo apt install qemu-system-arm gcc-arm-none-eabi gdb-multiarch make
+sudo apt install qemu-system-arm gcc-arm-none-eabi gdb-multiarch make python3
 ```
 
 ## Limits

@@ -1,0 +1,27 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # The same release used for development, so the tool versions match.
+    container: ubuntu:26.04
+    timeout-minutes: 15
+    steps:
+      - name: Install tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates git make python3 gcc-arm-none-eabi qemu-system-arm
+      - uses: actions/checkout@v7
+      - name: Build
+        run: make
+      - name: Test
+        run: make test

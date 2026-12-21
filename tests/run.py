@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Run each test program in QEMU and check how it ended.
+
+Usage: run.py build/tests/*.elf
+"""
+
+import re
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+TIMEOUT_S = 20
+HANG_TIMEOUT_S = 3
+
+# Must match tests/test.c.
+RESULTS = {0: "pass", 10: "fail", 11: "fault"}
+
+# These go wrong on purpose, to prove that the runner notices.
+EXPECTED = {
+    "selftest_fail": "fail",
+    "selftest_hang": "hang",
+    "selftest_fault": "fault",
+    "selftest_fault_psp": "fault",
+    "selftest_badstack": "fault",
+}
+
+EXPECTED_TEXT = {
+    "selftest_fail": "FAIL tests/selftest_fail.c:8: 1 + 1 == 3\n",
+    # 0x60000000 less the 32 bytes the CPU tried to push.
+    "selftest_badstack": "bad stack pointer: 0x5fffffe0\n",
+    "test_uart": "0123456789" * 500 + "\n0x0123abcd\n",
+}
+
+
+def run(elf):
+    """Return (result, output) for one test program."""
+    hang_expected = EXPECTED.get(elf.stem) == "hang"
+    command = [
+        "qemu-system-arm", "-M", "mps2-an385",
+        "-display", "none", "-monitor", "none", "-serial", "stdio",
+        "-semihosting", "-kernel", str(elf),
+    ]
+    try:
+        done = subprocess.run(
+            command,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=HANG_TIMEOUT_S if hang_expected else TIMEOUT_S,
+        )
+        result = RESULTS.get(done.returncode, f"exit code {done.returncode}")
+        raw = done.stdout
+    except subprocess.TimeoutExpired as stopped:
+        result = "hang"
+        raw = stopped.stdout or b""
+    return result, raw.decode("ascii", "replace").replace("\r\n", "\n")
+
+
+def symbol_address(elf, name):
+    listing = subprocess.run(
+        ["arm-none-eabi-nm", str(elf)], check=True, capture_output=True, text=True
+    ).stdout
+    match = re.search(rf"^([0-9a-f]+) \w {name}$", listing, re.MULTILINE)
+    return int(match.group(1), 16) if match else None
+
+
+def find_problem(elf):
+    """Return (problem, output); problem is None if the test did as expected."""
+    result, output = run(elf)
+
+    expected = EXPECTED.get(elf.stem, "pass")
+    if result != expected:
+        return f"expected {expected}, got {result}", output
+
+    # Exit code 0 alone could also mean that QEMU quit for another reason.
+    if expected == "pass" and not output.endswith("PASS\n"):
+        return "exited with 0 but never printed PASS", output
+
+    text = EXPECTED_TEXT.get(elf.stem)
+    if text is not None and text not in output:
+        return "expected text is missing from the output", output
+
+    if elf.stem in ("selftest_fault", "selftest_fault_psp"):
+        match = re.search(r"^pc +0x([0-9a-f]{8})$", output, re.MULTILINE)
+        reported = int(match.group(1), 16) if match else None
+        actual = symbol_address(elf, "bad_instruction")
+        if reported is None or reported != actual:
+            return f"reported pc {reported}, but the bad instruction is at {actual}", output
+
+    return None, output
+
+
+def main():
+    elfs = [Path(arg) for arg in sys.argv[1:]]
+    if not elfs:
+        sys.exit("no test programs given")
+
+    failures = 0
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for elf, (problem, output) in zip(elfs, pool.map(find_problem, elfs)):
+            if problem is None:
+                print(f"ok    {elf.stem}")
+            else:
+                failures += 1
+                print(f"FAIL  {elf.stem}: {problem}")
+                print("      last output: " + repr(output[-400:]))
+
+    print(f"{len(elfs) - failures} of {len(elfs)} passed")
+    sys.exit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    main()

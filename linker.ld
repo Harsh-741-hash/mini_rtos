@@ -23,6 +23,13 @@ SECTIONS
     . = ALIGN(4);
   } > CODE
 
+  /* Unwind tables that come with some libgcc helpers, such as 64-bit division. */
+  .ARM.exidx :
+  {
+    *(.ARM.exidx*)
+    . = ALIGN(4);
+  } > CODE
+
   /* Used from RAM, but the initial values are stored in CODE.
      The startup code copies them across before main runs. */
   .data :

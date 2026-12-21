@@ -1,10 +1,11 @@
 /* Two tasks must take strict turns, each with its own argument, stack and
-   local variables. */
+   local variables. The tick is turned off, so only task_yield() switches. */
 
 #include "task.h"
 #include "test.h"
 
 #define STACK_WORDS 128
+#define SYST_CSR    (*(volatile uint32_t *)0xE000E010u)
 #define ROUNDS      5000 /* per task, so 10,000 switches in all */
 
 static task_t tasks[2];
@@ -32,6 +33,7 @@ __attribute__((used)) static void worker(void *arg, uint32_t first_sp)
     uint32_t id = (uint32_t)arg;
     volatile uint32_t rounds = 0;
 
+    SYST_CSR = 0;
     CHECK(id < 2);
     CHECK(first_sp % 8 == 0);
 

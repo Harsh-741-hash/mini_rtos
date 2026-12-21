@@ -32,14 +32,17 @@ void test_start(void)
     uart_init();
 }
 
+/* Interrupts go off first, so no other task can add to the last line. */
 void test_pass(void)
 {
+    __asm__ volatile("cpsid i");
     uart_puts("PASS\n");
     qemu_exit(EXIT_PASS);
 }
 
 void test_fail(const char *what)
 {
+    __asm__ volatile("cpsid i");
     uart_puts("FAIL ");
     uart_puts(what);
     qemu_exit(EXIT_FAIL);

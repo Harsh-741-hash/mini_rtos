@@ -37,6 +37,13 @@ EXPECTED_TEXT = {
 }
 
 
+# These depend on where exactly the tick lands. By default QEMU follows the
+# PC's clock and only takes interrupts between blocks of code. With icount every
+# instruction takes 32 ns of virtual time and a tick can land on any of them,
+# in the same place on every run.
+ICOUNT = {"test_critical", "test_interrupt", "test_race", "test_switch", "test_tick"}
+
+
 def run(elf):
     """Return (result, output) for one test program."""
     hang_expected = EXPECTED.get(elf.stem) == "hang"
@@ -45,6 +52,8 @@ def run(elf):
         "-display", "none", "-monitor", "none", "-serial", "stdio",
         "-semihosting", "-kernel", str(elf),
     ]
+    if elf.stem in ICOUNT:
+        command += ["-icount", "shift=5,sleep=off"]
     try:
         done = subprocess.run(
             command,

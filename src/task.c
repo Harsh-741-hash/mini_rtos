@@ -5,13 +5,25 @@
 
 #include "task.h"
 
+#include "board.h"
 #include "fault.h"
 
 #define SCB_ICSR        (*(volatile uint32_t *)0xE000ED04u)
 #define SCB_SHPR3       (*(volatile uint32_t *)0xE000ED20u)
 
+#define SYST_CSR        (*(volatile uint32_t *)0xE000E010u)
+#define SYST_RVR        (*(volatile uint32_t *)0xE000E014u)
+#define SYST_CVR        (*(volatile uint32_t *)0xE000E018u)
+
 #define ICSR_PENDSVSET  (1u << 28)
-#define SHPR3_PENDSV_LOWEST (0xFFu << 16)
+/* A chip may have fewer than 8 priority bits; it then ignores the low ones. */
+#define LOWEST_PRIORITY      0xFFu
+#define SHPR3_PENDSV_LOWEST  (LOWEST_PRIORITY << 16)
+#define SHPR3_SYSTICK_LOWEST (LOWEST_PRIORITY << 24)
+
+#define SYST_CSR_ENABLE    (1u << 0)
+#define SYST_CSR_TICKINT   (1u << 1)
+#define SYST_CSR_CPU_CLOCK (1u << 2)
 
 #define XPSR_THUMB      (1u << 24)
 
@@ -21,6 +33,8 @@ task_t *volatile current_task;
 /* Tasks form a ring in the order they were created. */
 static task_t *last_task;
 static int started;
+
+static volatile uint32_t ticks;
 
 /* Tasks start with this as their return address. */
 static void task_returned(void)
@@ -90,10 +104,24 @@ void kernel_start(void)
     }
     started = 1;
 
-    /* A switch must wait until every other interrupt handler is done. */
-    SCB_SHPR3 |= SHPR3_PENDSV_LOWEST;
+    /* A switch must wait until every other interrupt handler is done, and the
+       tick must not hold up handlers that matter more. */
+    SCB_SHPR3 |= SHPR3_PENDSV_LOWEST | SHPR3_SYSTICK_LOWEST;
+
+    /* Hold back PendSV until the first task is in place: an interrupt that is
+       already waiting may ask for a switch. SVC_Handler undoes this. */
+    __asm__ volatile("msr basepri, %0" : : "r"(LOWEST_PRIORITY));
 
     start_first_task();
+}
+
+/* Called from SVC_Handler, which the tick cannot interrupt. Any earlier, and a
+   tick could ask for a switch before there is a task to switch from. */
+__attribute__((used)) static void start_tick(void)
+{
+    SYST_RVR = CPU_CLOCK_HZ / TICK_HZ - 1; /* it counts down to 0 inclusive */
+    SYST_CVR = 0;
+    SYST_CSR = SYST_CSR_CPU_CLOCK | SYST_CSR_TICKINT | SYST_CSR_ENABLE;
 }
 
 /* Only an exception return can load a whole task state at once, so the first
@@ -101,14 +129,29 @@ void kernel_start(void)
 __attribute__((naked)) void SVC_Handler(void)
 {
     __asm__ volatile(
+        "bl    start_tick         \n" /* LR is lost, but is set again below */
         "ldr   r1, =current_task  \n"
         "ldr   r1, [r1]           \n"
         "ldr   r0, [r1]           \n" /* r0 = current_task->sp */
         "ldmia r0!, {r4-r11}      \n"
         "msr   psp, r0            \n"
+        "mov   r0, #0             \n"
+        "msr   basepri, r0        \n" /* task switches are safe from here on */
         "ldr   lr, =0xFFFFFFFD    \n" /* return to a task, using PSP */
         "bx    lr                 \n"
         ".ltorg                   \n");
+}
+
+/* The switch itself happens in PendSV, once this handler has finished. */
+void SysTick_Handler(void)
+{
+    ticks++;
+    SCB_ICSR = ICSR_PENDSVSET;
+}
+
+uint32_t tick_count(void)
+{
+    return ticks;
 }
 
 void task_yield(void)

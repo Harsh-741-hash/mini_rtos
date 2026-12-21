@@ -1,5 +1,8 @@
 #include "uart.h"
 
+#include "board.h"
+#include "critical.h"
+
 #include <stdint.h>
 
 /* CMSDK APB UART registers, in address order. Volatile because the hardware
@@ -17,20 +20,27 @@ typedef struct {
 #define STATE_TX_FULL (1u << 0)
 #define CTRL_TX_EN    (1u << 0)
 
-#define CLOCK_HZ      25000000u
 #define BAUD          115200u
 
 void uart_init(void)
 {
-    UART0->BAUDDIV = CLOCK_HZ / BAUD; /* 217; the hardware minimum is 16 */
+    UART0->BAUDDIV = CPU_CLOCK_HZ / BAUD; /* 217; the hardware minimum is 16 */
     UART0->CTRL = CTRL_TX_EN;
 }
 
 void uart_putc(char c)
 {
-    while (UART0->STATE & STATE_TX_FULL) {
+    /* The check and the write must not be split up, or another task could fill
+       the buffer in between. Waiting happens with interrupts on. */
+    for (;;) {
+        uint32_t state = critical_enter();
+        if ((UART0->STATE & STATE_TX_FULL) == 0) {
+            UART0->DATA = (uint8_t)c;
+            critical_exit(state);
+            return;
+        }
+        critical_exit(state);
     }
-    UART0->DATA = (uint8_t)c;
 }
 
 void uart_puts(const char *s)

@@ -42,3 +42,11 @@ void uart_puts(const char *s)
         uart_putc(*s++);
     }
 }
+
+void uart_put_hex(uint32_t value)
+{
+    uart_puts("0x");
+    for (int shift = 28; shift >= 0; shift -= 4) {
+        uart_putc("0123456789abcdef"[(value >> shift) & 0xFu]);
+    }
+}

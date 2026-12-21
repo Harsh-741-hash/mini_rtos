@@ -1,0 +1,11 @@
+# Build output
+build/
+*.o
+*.d
+*.elf
+*.bin
+*.map
+
+# Editor files
+.vscode/
+*.swp

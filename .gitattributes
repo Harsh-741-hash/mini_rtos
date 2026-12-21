@@ -1,0 +1,5 @@
+# Built in Linux but edited on Windows, so keep LF line endings everywhere.
+* text=auto eol=lf
+
+*.png binary
+*.gif binary

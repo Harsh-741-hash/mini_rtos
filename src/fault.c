@@ -74,6 +74,21 @@ __attribute__((weak)) void fault_stop(void)
     }
 }
 
+void kernel_panic(const char *why, const char *who)
+{
+    __asm__ volatile("cpsid i"); /* nothing else may run from here on */
+
+    uart_init();
+    uart_puts("\n*** PANIC ***\n");
+    uart_puts(why);
+    uart_puts(who);
+    uart_puts("\n");
+
+    fault_stop();
+    for (;;) {
+    }
+}
+
 /* Naked, so the compiler adds no code that would move the stack pointer.
    Bit 2 of LR says which stack was in use when the fault happened. */
 __attribute__((naked)) void HardFault_Handler(void)

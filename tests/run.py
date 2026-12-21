@@ -23,12 +23,16 @@ EXPECTED = {
     "selftest_fault": "fault",
     "selftest_fault_psp": "fault",
     "selftest_badstack": "fault",
+    "selftest_task_return": "fault",
+    "selftest_small_stack": "fault",
 }
 
 EXPECTED_TEXT = {
     "selftest_fail": "FAIL tests/selftest_fail.c:8: 1 + 1 == 3\n",
     # 0x60000000 less the 32 bytes the CPU tried to push.
     "selftest_badstack": "bad stack pointer: 0x5fffffe0\n",
+    "selftest_task_return": "task returned: bad\n",
+    "selftest_small_stack": "stack too small: tiny\n",
     "test_uart": "0123456789" * 500 + "\n0x0123abcd\n",
 }
 

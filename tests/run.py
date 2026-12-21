@@ -25,6 +25,8 @@ EXPECTED = {
     "selftest_badstack": "fault",
     "selftest_task_return": "fault",
     "selftest_small_stack": "fault",
+    "selftest_bad_priority": "fault",
+    "selftest_delay_critical": "fault",
 }
 
 EXPECTED_TEXT = {
@@ -33,6 +35,8 @@ EXPECTED_TEXT = {
     "selftest_badstack": "bad stack pointer: 0x5fffffe0\n",
     "selftest_task_return": "task returned: bad\n",
     "selftest_small_stack": "stack too small: tiny\n",
+    "selftest_bad_priority": "priority out of range: zero\n",
+    "selftest_delay_critical": "cannot sleep in a critical section or interrupt: sleeper\n",
     "test_uart": "0123456789" * 500 + "\n0x0123abcd\n",
 }
 
@@ -41,7 +45,10 @@ EXPECTED_TEXT = {
 # PC's clock and only takes interrupts between blocks of code. With icount every
 # instruction takes 32 ns of virtual time and a tick can land on any of them,
 # in the same place on every run.
-ICOUNT = {"test_critical", "test_interrupt", "test_race", "test_switch", "test_tick"}
+ICOUNT = {
+    "test_critical", "test_delay", "test_interrupt", "test_priority",
+    "test_race", "test_switch", "test_tick", "test_wrap",
+}
 
 
 def run(elf):

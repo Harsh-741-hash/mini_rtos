@@ -6,7 +6,9 @@
 #include "task.h"
 
 #include "board.h"
+#include "critical.h"
 #include "fault.h"
+#include "sched.h"
 
 #define SCB_ICSR        (*(volatile uint32_t *)0xE000ED04u)
 #define SCB_SHPR3       (*(volatile uint32_t *)0xE000ED20u)
@@ -30,11 +32,13 @@
 /* Not static, because the assembly below refers to it by name. */
 task_t *volatile current_task;
 
-/* Tasks form a ring in the order they were created. */
-static task_t *last_task;
-static int started;
+static bool started;
+static bool sched_initialised;
 
-static volatile uint32_t ticks;
+/* Not static, so that a test can start it just below the wrap. */
+volatile uint32_t kernel_ticks;
+
+_Static_assert(CPU_CLOCK_HZ / TICK_HZ - 1 <= 0xFFFFFFu, "SysTick has 24 bits");
 
 /* Tasks start with this as their return address. */
 static void task_returned(void)
@@ -42,8 +46,9 @@ static void task_returned(void)
     kernel_panic("task returned: ", current_task->name);
 }
 
-void task_create(task_t *task, const char *name, void (*entry)(void *),
-                 void *arg, uint32_t *stack, size_t stack_words)
+static void add_task(task_t *task, const char *name, void (*entry)(void *),
+                     void *arg, unsigned priority, uint32_t *stack,
+                     size_t stack_words)
 {
     if (started) {
         kernel_panic("task created after kernel_start: ", name);
@@ -74,15 +79,32 @@ void task_create(task_t *task, const char *name, void (*entry)(void *),
 
     task->sp = sp;
     task->name = name;
+    task->priority = (uint8_t)priority;
 
-    if (last_task == NULL) {
-        task->next = task;
-        current_task = task;
-    } else {
-        task->next = last_task->next;
-        last_task->next = task;
+    if (!sched_initialised) {
+        sched_init();
+        sched_initialised = true;
     }
-    last_task = task;
+    sched_make_ready(task);
+}
+
+void task_create(task_t *task, const char *name, void (*entry)(void *),
+                 void *arg, unsigned priority, uint32_t *stack,
+                 size_t stack_words)
+{
+    if (priority < 1 || priority >= TASK_PRIORITIES) {
+        kernel_panic("priority out of range: ", name);
+    }
+    add_task(task, name, entry, arg, priority, stack, stack_words);
+}
+
+/* Runs when nothing else can. WFI stops the CPU until the next interrupt. */
+static void idle(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        __asm__ volatile("wfi");
+    }
 }
 
 /* Main is finished with its stack, so start it again from the top. This has
@@ -99,18 +121,20 @@ __attribute__((naked, noreturn)) static void start_first_task(void)
 
 void kernel_start(void)
 {
-    if (current_task == NULL) {
-        kernel_panic("no tasks", "");
-    }
-    started = 1;
+    static task_t idle_task;
+    static uint32_t idle_stack[TASK_MIN_STACK_WORDS];
+
+    add_task(&idle_task, "idle", idle, NULL, 0, idle_stack, TASK_MIN_STACK_WORDS);
+    started = true;
+
+    /* As soon as current_task is set, an interrupt can ask for a switch. Hold
+       back PendSV until that task is really running; SVC_Handler undoes this. */
+    __asm__ volatile("msr basepri, %0\n isb" : : "r"(LOWEST_PRIORITY));
+    current_task = sched_next();
 
     /* A switch must wait until every other interrupt handler is done, and the
        tick must not hold up handlers that matter more. */
     SCB_SHPR3 |= SHPR3_PENDSV_LOWEST | SHPR3_SYSTICK_LOWEST;
-
-    /* Hold back PendSV until the first task is in place: an interrupt that is
-       already waiting may ask for a switch. SVC_Handler undoes this. */
-    __asm__ volatile("msr basepri, %0" : : "r"(LOWEST_PRIORITY));
 
     start_first_task();
 }
@@ -142,29 +166,97 @@ __attribute__((naked)) void SVC_Handler(void)
         ".ltorg                   \n");
 }
 
-/* The switch itself happens in PendSV, once this handler has finished. */
+/* Asks PendSV to switch if a different task should be running now. PendSV
+   itself waits until interrupts are on and no other handler is active. */
+static void request_switch(void)
+{
+    if (sched_next() != current_task) {
+        SCB_ICSR = ICSR_PENDSVSET;
+        __asm__ volatile("dsb");
+    }
+}
+
 void SysTick_Handler(void)
 {
-    ticks++;
-    SCB_ICSR = ICSR_PENDSVSET;
+    uint32_t state = critical_enter();
+    kernel_ticks++;
+    sched_wake_due(kernel_ticks);
+    sched_rotate(current_task); /* its turn is over */
+    request_switch();
+    critical_exit(state);
 }
 
 uint32_t tick_count(void)
 {
-    return ticks;
+    return kernel_ticks;
 }
 
 void task_yield(void)
 {
-    SCB_ICSR = ICSR_PENDSVSET;
+    uint32_t state = critical_enter();
+    if (current_task != NULL) { /* an interrupt may come before the start */
+        sched_rotate(current_task);
+        request_switch();
+    }
+    critical_exit(state);
+}
 
-    /* Make sure the switch happens here and not a few instructions later. */
-    __asm__ volatile("dsb\n isb" : : : "memory");
+/* Enters a critical section, but only where the task is able to sleep. */
+static uint32_t enter_blocking_call(void)
+{
+    uint32_t exception;
+    __asm__ volatile("mrs %0, ipsr" : "=r"(exception));
+
+    if (current_task == NULL) {
+        kernel_panic("cannot sleep before kernel_start", "");
+    }
+    uint32_t state = critical_enter();
+    if (state != 0 || exception != 0) {
+        kernel_panic("cannot sleep in a critical section or interrupt: ",
+                     current_task->name);
+    }
+    return state;
+}
+
+void task_delay(uint32_t ticks)
+{
+    if (ticks == 0) {
+        task_yield();
+        return;
+    }
+
+    uint32_t state = enter_blocking_call();
+    if (ticks > TASK_MAX_DELAY) {
+        kernel_panic("delay too long: ", current_task->name);
+    }
+    /* This tick is already partly over, so it does not count as a full one. */
+    sched_delay(current_task, kernel_ticks + ticks + 1);
+    request_switch();
+    critical_exit(state);
+}
+
+bool task_delay_until(uint32_t *last_wake, uint32_t period)
+{
+    uint32_t state = enter_blocking_call();
+    if (period > TASK_MAX_DELAY) {
+        kernel_panic("delay too long: ", current_task->name);
+    }
+
+    *last_wake += period;
+    bool in_time = (int32_t)(*last_wake - kernel_ticks) > 0;
+    if (in_time) {
+        sched_delay(current_task, *last_wake);
+        request_switch();
+    }
+    critical_exit(state);
+    return in_time;
 }
 
 __attribute__((used)) static void pick_next_task(void)
 {
-    current_task = current_task->next;
+    uint32_t state = critical_enter();
+    current_task = sched_next();
+    critical_exit(state);
 }
 
 /* The CPU has already saved R0-R3, R12, LR, PC and xPSR on the task's stack.

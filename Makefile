@@ -1,4 +1,5 @@
 CC    := arm-none-eabi-gcc
+HOSTCC := gcc
 SIZE  := arm-none-eabi-size
 QEMU  := qemu-system-arm
 
@@ -41,7 +42,15 @@ $(TEST_ELFS): %.elf: %.o $(TEST_BASE) linker.ld
 run: $(ELF)
 	$(QEMU) -M mps2-an385 -nographic -kernel $(ELF)
 
-test: $(TEST_ELFS)
+# The scheduler also runs on the PC, where GCC can check every memory access.
+$(BUILD)/host_sched: tests/host_sched.c src/sched.c src/sched.h src/task.h src/list.h Makefile
+	@mkdir -p $(@D)
+	$(HOSTCC) -std=gnu11 -O1 -g -Wall -Wextra -Werror -Isrc \
+		-fsanitize=address,undefined -fno-sanitize-recover=all \
+		tests/host_sched.c src/sched.c -o $@
+
+test: $(TEST_ELFS) $(BUILD)/host_sched
+	$(BUILD)/host_sched
 	python3 tests/run.py $(TEST_ELFS)
 
 clean:

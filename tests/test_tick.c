@@ -46,6 +46,6 @@ static void run(void *arg)
 int main(void)
 {
     test_start();
-    task_create(&task, "timer", run, 0, stack, STACK_WORDS);
+    task_create(&task, "timer", run, 0, 1, stack, STACK_WORDS);
     kernel_start();
 }

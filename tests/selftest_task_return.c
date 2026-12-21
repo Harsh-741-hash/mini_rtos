@@ -25,7 +25,7 @@ static void returns(void *arg)
 int main(void)
 {
     test_start();
-    task_create(&good, "good", runs_forever, 0, good_stack, STACK_WORDS);
-    task_create(&bad, "bad", returns, 0, bad_stack, STACK_WORDS);
+    task_create(&good, "good", runs_forever, 0, 1, good_stack, STACK_WORDS);
+    task_create(&bad, "bad", returns, 0, 1, bad_stack, STACK_WORDS);
     kernel_start();
 }

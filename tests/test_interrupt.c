@@ -77,7 +77,7 @@ static void run_other(void *arg)
 int main(void)
 {
     test_start();
-    task_create(&checker, "checker", run_checker, 0, checker_stack, STACK_WORDS);
-    task_create(&other, "other", run_other, 0, other_stack, STACK_WORDS);
+    task_create(&checker, "checker", run_checker, 0, 1, checker_stack, STACK_WORDS);
+    task_create(&other, "other", run_other, 0, 1, other_stack, STACK_WORDS);
     kernel_start();
 }

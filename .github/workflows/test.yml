@@ -19,7 +19,8 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            ca-certificates git make python3 gcc-arm-none-eabi qemu-system-arm
+            ca-certificates git make python3 gcc libc6-dev \
+            gcc-arm-none-eabi qemu-system-arm
       - uses: actions/checkout@v7
       - name: Build
         run: make

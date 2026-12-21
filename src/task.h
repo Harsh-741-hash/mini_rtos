@@ -1,35 +1,68 @@
 #ifndef TASK_H
 #define TASK_H
 
+#include "list.h"
+
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
 #define TICK_HZ 1000u
 
+/* A higher number is more urgent. Priority 0 belongs to the idle task. */
+#define TASK_PRIORITIES 8
+
 /* 16 words hold the saved registers; the rest is room for the task's calls. */
 #define TASK_MIN_STACK_WORDS 64
+
+/* The longest delay. Anything more would look like the past. */
+#define TASK_MAX_DELAY 0x7FFFFFFEu
 
 /* The caller owns this memory, but only the kernel should touch the fields. */
 typedef struct task {
     uint32_t *sp; /* must stay first: the assembly in task.c relies on it */
-    struct task *next;
+    list_node_t node;
     const char *name;
+    uint32_t wake_tick;
+    uint8_t priority;
+    bool is_ready;
 } task_t;
 
-/* Adds a task. All tasks must be created before kernel_start(), and an entry
-   function must never return.
+/* Adds a task with a priority from 1 to TASK_PRIORITIES - 1. All tasks must be
+   created before kernel_start(), and an entry function must never return.
 
    The task_t and the stack must be static or global: kernel_start() reuses
    main's stack for interrupts, so main's local variables are lost. */
 void task_create(task_t *task, const char *name, void (*entry)(void *),
-                 void *arg, uint32_t *stack, size_t stack_words);
+                 void *arg, unsigned priority, uint32_t *stack,
+                 size_t stack_words);
 
-/* Runs the first task that was created. Never returns. */
+/* Runs the most urgent task. Among equals, the first one created. */
 __attribute__((noreturn)) void kernel_start(void);
 
-/* Lets the next task run now, without waiting for the tick to do it. Returns
-   when this task gets its turn again. */
+/* Lets other tasks of the same priority go first. More urgent ones never have
+   to wait for this, and less urgent ones do not get a turn from it. */
 void task_yield(void);
+
+/* The next two put the task to sleep, so they must not be called from an
+   interrupt handler or inside a critical section. */
+
+/* Sleeps for at least this many full ticks, and less than one tick more unless
+   something else keeps the CPU busy. 0 is the same as task_yield(). */
+void task_delay(uint32_t ticks);
+
+/* For work that repeats at a fixed rate:
+
+       uint32_t last_wake = tick_count();
+       for (;;) {
+           task_delay_until(&last_wake, 10);
+           ...
+       }
+
+   Adds period to *last_wake and sleeps until that tick, so the time spent
+   working does not add up. If that tick has already come, it returns false
+   without sleeping. */
+bool task_delay_until(uint32_t *last_wake, uint32_t period);
 
 /* Ticks since kernel_start(). Wraps to 0 after about 49 days. */
 uint32_t tick_count(void);

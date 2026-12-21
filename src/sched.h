@@ -1,0 +1,29 @@
+#ifndef SCHED_H
+#define SCHED_H
+
+#include "task.h"
+
+/* Decides which task runs. This part knows nothing about the CPU, so it is
+   also tested on the PC. Callers must keep interrupts off.
+
+   At least one task must always be ready; the idle task sees to that. */
+
+void sched_init(void);
+
+/* Puts a task behind the others of its priority. */
+void sched_make_ready(task_t *task);
+
+/* Takes a ready task out until wake_tick, which must be 1 to 0x7FFFFFFF ticks
+   ahead of now. */
+void sched_delay(task_t *task, uint32_t wake_tick);
+
+/* Makes every task ready whose wake_tick has come. Call once for each tick. */
+void sched_wake_due(uint32_t now);
+
+/* Moves a task behind the others of its priority, if it is ready. */
+void sched_rotate(task_t *task);
+
+/* The task that should be running: the first one of the highest priority. */
+task_t *sched_next(void);
+
+#endif

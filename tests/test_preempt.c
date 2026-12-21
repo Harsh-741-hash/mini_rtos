@@ -43,7 +43,7 @@ int main(void)
 {
     test_start();
     for (uint32_t id = 0; id < 2; id++) {
-        task_create(&tasks[id], "worker", worker, (void *)id, stacks[id],
+        task_create(&tasks[id], "worker", worker, (void *)id, 1, stacks[id],
                     STACK_WORDS);
     }
     kernel_start();

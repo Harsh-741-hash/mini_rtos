@@ -1,37 +1,36 @@
-/* Demo: two tasks that never give up the CPU, and still both run. */
+/* Demo: an urgent task that reports four times a second, and a less urgent one
+   that keeps the CPU busy in between without delaying it. */
 
 #include "task.h"
 #include "uart.h"
 
 #define STACK_WORDS 128
 
-static task_t task_a, task_b;
-static uint32_t stack_a[STACK_WORDS], stack_b[STACK_WORDS];
+static task_t report_task, busy_task;
+static uint32_t report_stack[STACK_WORDS], busy_stack[STACK_WORDS];
+static volatile uint32_t work_done;
 
-static void print_twice_a_second(const char *text, uint32_t first_tick)
+static void report(void *arg)
 {
-    uint32_t next = first_tick;
+    (void)arg;
+    uint32_t last_wake = tick_count();
 
     for (;;) {
-        /* Busy waiting, with no task_yield(): only the tick can switch away.
-           The subtraction still works when the counter wraps. */
-        while ((int32_t)(tick_count() - next) < 0) {
-        }
-        next += TICK_HZ / 2;
-        uart_puts(text);
+        task_delay_until(&last_wake, TICK_HZ / 4);
+        uart_puts("tick ");
+        uart_put_hex(tick_count());
+        uart_puts("  work done ");
+        uart_put_hex(work_done);
+        uart_puts("\n");
     }
 }
 
-static void run_a(void *arg)
+static void work(void *arg)
 {
     (void)arg;
-    print_twice_a_second("task a\n", 0);
-}
-
-static void run_b(void *arg)
-{
-    (void)arg;
-    print_twice_a_second("      task b\n", TICK_HZ / 4);
+    for (;;) {
+        work_done++;
+    }
 }
 
 int main(void)
@@ -39,7 +38,7 @@ int main(void)
     uart_init();
     uart_puts("Mini RTOS: boot ok\n");
 
-    task_create(&task_a, "a", run_a, 0, stack_a, STACK_WORDS);
-    task_create(&task_b, "b", run_b, 0, stack_b, STACK_WORDS);
+    task_create(&busy_task, "busy", work, 0, 1, busy_stack, STACK_WORDS);
+    task_create(&report_task, "report", report, 0, 2, report_stack, STACK_WORDS);
     kernel_start();
 }

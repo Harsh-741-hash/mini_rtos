@@ -15,6 +15,6 @@ static void never_runs(void *arg)
 int main(void)
 {
     test_start();
-    task_create(&task, "tiny", never_runs, 0, stack, TASK_MIN_STACK_WORDS - 1);
+    task_create(&task, "tiny", never_runs, 0, 1, stack, TASK_MIN_STACK_WORDS - 1);
     test_pass();
 }

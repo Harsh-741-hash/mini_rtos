@@ -1,5 +1,5 @@
-/* An interrupt that is already waiting when the kernel starts asks for a task
-   switch before any task is running. The kernel must hold the switch back. */
+/* Interrupts ask for a task switch before any task is running: first in main,
+   then at the very moment the kernel starts. Neither may break anything. */
 
 #include "task.h"
 #include "test.h"
@@ -24,7 +24,7 @@ static void worker(void *arg)
 {
     uint32_t me = (uint32_t)arg;
 
-    CHECK(handler_runs == 1);
+    CHECK(handler_runs == 2);
     task_ran[me] = 1;
     while (!task_ran[1 - me]) {
         task_yield();
@@ -35,13 +35,18 @@ static void worker(void *arg)
 int main(void)
 {
     test_start();
+
+    NVIC_ISER0 = UART0_RX_BIT;
+    NVIC_ISPR0 = UART0_RX_BIT;
+    __asm__ volatile("dsb\n isb");
+    CHECK(handler_runs == 1);
+
     for (uint32_t id = 0; id < 2; id++) {
-        task_create(&tasks[id], "worker", worker, (void *)id, stacks[id],
+        task_create(&tasks[id], "worker", worker, (void *)id, 1, stacks[id],
                     STACK_WORDS);
     }
 
     __asm__ volatile("cpsid i");
-    NVIC_ISER0 = UART0_RX_BIT;
     NVIC_ISPR0 = UART0_RX_BIT;
     kernel_start();
 }

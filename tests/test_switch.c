@@ -67,7 +67,7 @@ int main(void)
 {
     test_start();
     for (uint32_t id = 0; id < 2; id++) {
-        task_create(&tasks[id], "worker", worker_entry, (void *)id, &stacks[id][1],
+        task_create(&tasks[id], "worker", worker_entry, (void *)id, 1, &stacks[id][1],
                     STACK_WORDS);
     }
 

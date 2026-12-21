@@ -7,6 +7,17 @@
 
 extern task_t *volatile current_task;
 
+/* Asks for a switch if a different task should be running now. It happens as
+   soon as interrupts are on and no interrupt handler is active. */
+void task_request_switch(void);
+
+/* True inside any interrupt or exception handler. */
+bool task_in_interrupt(void);
+
+/* Stops the kernel if the caller cannot be put to sleep. The state is from the
+   critical_enter() that the caller has just done. */
+void task_check_can_sleep(uint32_t state);
+
 /* Puts the current task to sleep until another one wakes it through the same
    list, or the timeout runs out. Call it inside a critical section with the
    state from critical_enter(); it leaves the critical section.

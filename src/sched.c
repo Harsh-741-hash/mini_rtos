@@ -76,32 +76,42 @@ void sched_delay(task_t *task, uint32_t wake_tick)
     add_to_delayed(task, wake_tick);
 }
 
+/* Most urgent first, and behind those of the same priority. */
+static void add_to_waiters(task_t *task)
+{
+    list_node_t *position = task->waiters->next;
+    while (position != task->waiters
+           && waiting_task_of(position)->priority >= task->priority) {
+        position = position->next;
+    }
+    list_insert_before(position, &task->wait_node);
+}
+
 void sched_wait(task_t *task, list_node_t *waiters, bool has_timeout,
                 uint32_t wake_tick)
 {
     remove_from_ready(task);
     task->is_waiting = true;
     task->timed_out = false;
-
-    /* Most urgent first, and behind those of the same priority. */
-    list_node_t *position = waiters->next;
-    while (position != waiters
-           && waiting_task_of(position)->priority >= task->priority) {
-        position = position->next;
-    }
-    list_insert_before(position, &task->wait_node);
+    task->waiters = waiters;
+    add_to_waiters(task);
 
     if (has_timeout) {
         add_to_delayed(task, wake_tick);
     }
 }
 
+task_t *sched_first_waiting(const list_node_t *waiters)
+{
+    return list_is_empty(waiters) ? NULL : waiting_task_of(waiters->next);
+}
+
 task_t *sched_wake_one(list_node_t *waiters)
 {
-    if (list_is_empty(waiters)) {
+    task_t *task = sched_first_waiting(waiters);
+    if (task == NULL) {
         return NULL;
     }
-    task_t *task = waiting_task_of(waiters->next);
     list_remove(&task->wait_node);
     if (task->is_delayed) {
         list_remove(&task->node); /* the timeout no longer matters */
@@ -123,6 +133,31 @@ void sched_wake_due(uint32_t now)
             first->timed_out = true;
         }
         sched_make_ready(first);
+    }
+}
+
+void sched_set_priority(task_t *task, unsigned priority)
+{
+    bool lowered = priority < task->priority;
+
+    if (priority == task->priority) {
+        return;
+    }
+    if (task->is_ready) {
+        remove_from_ready(task);
+        task->priority = (uint8_t)priority;
+        sched_make_ready(task);
+        if (lowered) {
+            list_remove(&task->node);
+            list_insert_before(ready[priority].next, &task->node);
+        }
+        return;
+    }
+    /* The delayed list is sorted by time, so there is nothing to move there. */
+    task->priority = (uint8_t)priority;
+    if (task->is_waiting) {
+        list_remove(&task->wait_node);
+        add_to_waiters(task);
     }
 }
 

@@ -42,15 +42,22 @@ $(TEST_ELFS): %.elf: %.o $(TEST_BASE) linker.ld
 run: $(ELF)
 	$(QEMU) -M mps2-an385 -nographic -kernel $(ELF)
 
-# The scheduler also runs on the PC, where GCC can check every memory access.
-$(BUILD)/host_sched: tests/host_sched.c src/sched.c src/sched.h src/task.h src/list.h Makefile
+# The scheduling logic also runs on the PC, where GCC can check every memory
+# access.
+HOST_TESTS := $(BUILD)/host_sched $(BUILD)/host_mutex
+
+$(BUILD)/host_sched: tests/host_sched.c src/sched.c
+$(BUILD)/host_mutex: tests/host_mutex.c src/mutex.c src/sched.c
+
+$(HOST_TESTS): $(wildcard src/*.h) Makefile
 	@mkdir -p $(@D)
 	$(HOSTCC) -std=gnu11 -O1 -g -Wall -Wextra -Werror -Isrc \
 		-fsanitize=address,undefined -fno-sanitize-recover=all \
-		tests/host_sched.c src/sched.c -o $@
+		$(filter %.c,$^) -o $@
 
-test: $(TEST_ELFS) $(BUILD)/host_sched
+test: $(TEST_ELFS) $(HOST_TESTS)
 	$(BUILD)/host_sched
+	$(BUILD)/host_mutex
 	python3 tests/run.py $(TEST_ELFS)
 
 clean:

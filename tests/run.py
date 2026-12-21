@@ -28,6 +28,9 @@ EXPECTED = {
     "selftest_bad_priority": "fault",
     "selftest_delay_critical": "fault",
     "selftest_wait_in_irq": "fault",
+    "selftest_mutex_thief": "fault",
+    "selftest_mutex_twice": "fault",
+    "selftest_mutex_irq": "fault",
 }
 
 EXPECTED_TEXT = {
@@ -39,6 +42,9 @@ EXPECTED_TEXT = {
     "selftest_bad_priority": "priority out of range: zero\n",
     "selftest_delay_critical": "cannot sleep in a critical section or interrupt: sleeper\n",
     "selftest_wait_in_irq": "cannot sleep in a critical section or interrupt: victim\n",
+    "selftest_mutex_thief": "mutex unlocked by a task that does not hold it: thief\n",
+    "selftest_mutex_twice": "mutex locked twice: greedy\n",
+    "selftest_mutex_irq": "mutex unlocked in an interrupt, over holder\n",
     "test_uart": "0123456789" * 500 + "\n0x0123abcd\n",
 }
 
@@ -48,9 +54,9 @@ EXPECTED_TEXT = {
 # instruction takes 32 ns of virtual time and a tick can land on any of them,
 # in the same place on every run.
 ICOUNT = {
-    "test_critical", "test_delay", "test_interrupt", "test_priority",
-    "test_queue_timeout", "test_race", "test_semaphore", "test_switch",
-    "test_tick", "test_wrap",
+    "test_critical", "test_delay", "test_inherit", "test_interrupt",
+    "test_inversion", "test_priority", "test_queue_timeout", "test_race",
+    "test_semaphore", "test_switch", "test_tick", "test_wrap",
 }
 
 # Typed into the UART while the test runs.

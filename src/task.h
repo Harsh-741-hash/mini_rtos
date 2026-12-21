@@ -29,9 +29,13 @@ typedef struct task {
     list_node_t node;      /* in a ready list or the delayed list */
     list_node_t wait_node; /* in the list of whatever it waits for */
     const char *name;
-    void *wait_item; /* used by queues */
+    list_node_t *waiters; /* the list that wait_node is in */
+    void *wait_item;      /* used by queues */
+    struct mutex *held;       /* the mutexes it owns */
+    struct mutex *blocked_on; /* the mutex it waits for */
     uint32_t wake_tick;
-    uint8_t priority;
+    uint8_t priority;      /* may be raised while it holds a mutex */
+    uint8_t base_priority; /* as given to task_create() */
     bool is_ready;
     bool is_delayed;
     bool is_waiting;

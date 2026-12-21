@@ -26,6 +26,14 @@ void sched_wait(task_t *task, list_node_t *waiters, bool has_timeout,
    has waited longest. Returns NULL if the list is empty. */
 task_t *sched_wake_one(list_node_t *waiters);
 
+/* The task that sched_wake_one() would pick, or NULL. */
+task_t *sched_first_waiting(const list_node_t *waiters);
+
+/* Changes a task's priority and moves it to its new place in whatever list it
+   is in. It goes behind its new equals when raised and ahead of them when
+   lowered, so a running task does not lose its turn. */
+void sched_set_priority(task_t *task, unsigned priority);
+
 /* Makes every task ready whose wake_tick has come. Call once for each tick. */
 void sched_wake_due(uint32_t now);
 

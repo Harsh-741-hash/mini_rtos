@@ -81,6 +81,9 @@ static void add_task(task_t *task, const char *name, void (*entry)(void *),
     task->sp = sp;
     task->name = name;
     task->priority = (uint8_t)priority;
+    task->base_priority = (uint8_t)priority;
+    task->held = NULL;
+    task->blocked_on = NULL;
 
     if (!sched_initialised) {
         sched_init();
@@ -167,9 +170,7 @@ __attribute__((naked)) void SVC_Handler(void)
         ".ltorg                   \n");
 }
 
-/* Asks PendSV to switch if a different task should be running now. PendSV
-   itself waits until interrupts are on and no other handler is active. */
-static void request_switch(void)
+void task_request_switch(void)
 {
     if (sched_next() != current_task) {
         SCB_ICSR = ICSR_PENDSVSET;
@@ -183,7 +184,7 @@ void SysTick_Handler(void)
     kernel_ticks++;
     sched_wake_due(kernel_ticks);
     sched_rotate(current_task); /* its turn is over */
-    request_switch();
+    task_request_switch();
     critical_exit(state);
 }
 
@@ -197,22 +198,24 @@ void task_yield(void)
     uint32_t state = critical_enter();
     if (current_task != NULL) { /* an interrupt may come before the start */
         sched_rotate(current_task);
-        request_switch();
+        task_request_switch();
     }
     critical_exit(state);
 }
 
-/* Stops the kernel if the caller cannot be put to sleep. The state is from the
-   critical_enter() that the caller has just done. */
-static void check_can_sleep(uint32_t state)
+bool task_in_interrupt(void)
 {
     uint32_t exception;
     __asm__ volatile("mrs %0, ipsr" : "=r"(exception));
+    return exception != 0;
+}
 
+void task_check_can_sleep(uint32_t state)
+{
     if (current_task == NULL) {
         kernel_panic("cannot sleep before kernel_start", "");
     }
-    if (state != 0 || exception != 0) {
+    if (state != 0 || task_in_interrupt()) {
         kernel_panic("cannot sleep in a critical section or interrupt: ",
                      current_task->name);
     }
@@ -220,14 +223,14 @@ static void check_can_sleep(uint32_t state)
 
 bool task_wait(list_node_t *waiters, uint32_t timeout, uint32_t state)
 {
-    check_can_sleep(state);
+    task_check_can_sleep(state);
     if (timeout > TASK_MAX_DELAY && timeout != WAIT_FOREVER) {
         kernel_panic("timeout too long: ", current_task->name);
     }
 
     task_t *self = current_task;
     sched_wait(self, waiters, timeout != WAIT_FOREVER, kernel_ticks + timeout + 1);
-    request_switch();
+    task_request_switch();
     critical_exit(state); /* sleeps here */
     return !self->timed_out;
 }
@@ -236,7 +239,7 @@ task_t *task_wake_one(list_node_t *waiters)
 {
     task_t *task = sched_wake_one(waiters);
     if (task != NULL) {
-        request_switch();
+        task_request_switch();
     }
     return task;
 }
@@ -249,20 +252,20 @@ void task_delay(uint32_t ticks)
     }
 
     uint32_t state = critical_enter();
-    check_can_sleep(state);
+    task_check_can_sleep(state);
     if (ticks > TASK_MAX_DELAY) {
         kernel_panic("delay too long: ", current_task->name);
     }
     /* This tick is already partly over, so it does not count as a full one. */
     sched_delay(current_task, kernel_ticks + ticks + 1);
-    request_switch();
+    task_request_switch();
     critical_exit(state);
 }
 
 bool task_delay_until(uint32_t *last_wake, uint32_t period)
 {
     uint32_t state = critical_enter();
-    check_can_sleep(state);
+    task_check_can_sleep(state);
     if (period > TASK_MAX_DELAY) {
         kernel_panic("delay too long: ", current_task->name);
     }
@@ -271,7 +274,7 @@ bool task_delay_until(uint32_t *last_wake, uint32_t period)
     bool in_time = (int32_t)(*last_wake - kernel_ticks) > 0;
     if (in_time) {
         sched_delay(current_task, *last_wake);
-        request_switch();
+        task_request_switch();
     }
     critical_exit(state);
     return in_time;

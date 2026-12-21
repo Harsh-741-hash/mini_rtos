@@ -18,14 +18,24 @@
 /* The longest delay. Anything more would look like the past. */
 #define TASK_MAX_DELAY 0x7FFFFFFEu
 
+/* Timeouts for the calls that wait for something. Any other value is a number
+   of ticks, counted as in task_delay(). */
+#define NO_WAIT      0u
+#define WAIT_FOREVER 0xFFFFFFFFu
+
 /* The caller owns this memory, but only the kernel should touch the fields. */
 typedef struct task {
     uint32_t *sp; /* must stay first: the assembly in task.c relies on it */
-    list_node_t node;
+    list_node_t node;      /* in a ready list or the delayed list */
+    list_node_t wait_node; /* in the list of whatever it waits for */
     const char *name;
+    void *wait_item; /* used by queues */
     uint32_t wake_tick;
     uint8_t priority;
     bool is_ready;
+    bool is_delayed;
+    bool is_waiting;
+    bool timed_out; /* how the last wait ended */
 } task_t;
 
 /* Adds a task with a priority from 1 to TASK_PRIORITIES - 1. All tasks must be

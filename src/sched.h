@@ -17,6 +17,15 @@ void sched_make_ready(task_t *task);
    ahead of now. */
 void sched_delay(task_t *task, uint32_t wake_tick);
 
+/* Takes a ready task out until sched_wake_one() picks it from this list. With
+   has_timeout it also wakes at wake_tick, and then timed_out is set. */
+void sched_wait(task_t *task, list_node_t *waiters, bool has_timeout,
+                uint32_t wake_tick);
+
+/* Makes the most urgent task in the list ready, or among equals the one that
+   has waited longest. Returns NULL if the list is empty. */
+task_t *sched_wake_one(list_node_t *waiters);
+
 /* Makes every task ready whose wake_tick has come. Call once for each tick. */
 void sched_wake_due(uint32_t now);
 

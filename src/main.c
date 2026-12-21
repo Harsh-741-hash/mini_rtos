@@ -1,44 +1,52 @@
-/* Demo: an urgent task that reports four times a second, and a less urgent one
-   that keeps the CPU busy in between without delaying it. */
+/* Demo: type something. The UART interrupt puts each character in a queue, and
+   the echo task sleeps until there is one. A second task prints the time. */
 
+#include "queue.h"
 #include "task.h"
 #include "uart.h"
 
 #define STACK_WORDS 128
 
-static task_t report_task, busy_task;
-static uint32_t report_stack[STACK_WORDS], busy_stack[STACK_WORDS];
-static volatile uint32_t work_done;
+static task_t clock_task, echo_task;
+static uint32_t clock_stack[STACK_WORDS], echo_stack[STACK_WORDS];
 
-static void report(void *arg)
+static queue_t typed;
+static char typed_buffer[16];
+
+static void show_clock(void *arg)
 {
     (void)arg;
     uint32_t last_wake = tick_count();
 
     for (;;) {
-        task_delay_until(&last_wake, TICK_HZ / 4);
-        uart_puts("tick ");
+        task_delay_until(&last_wake, 5 * TICK_HZ);
+        uart_puts("[tick ");
         uart_put_hex(tick_count());
-        uart_puts("  work done ");
-        uart_put_hex(work_done);
-        uart_puts("\n");
+        uart_puts("]\n");
     }
 }
 
-static void work(void *arg)
+static void echo(void *arg)
 {
     (void)arg;
     for (;;) {
-        work_done++;
+        char c;
+        queue_receive(&typed, &c, WAIT_FOREVER);
+        uart_puts("you typed: ");
+        uart_putc(c);
+        uart_puts("\n");
     }
 }
 
 int main(void)
 {
     uart_init();
-    uart_puts("Mini RTOS: boot ok\n");
+    uart_puts("Mini RTOS: boot ok. Type something.\n");
 
-    task_create(&busy_task, "busy", work, 0, 1, busy_stack, STACK_WORDS);
-    task_create(&report_task, "report", report, 0, 2, report_stack, STACK_WORDS);
+    queue_init(&typed, typed_buffer, sizeof(char), sizeof(typed_buffer));
+    uart_receive_into(&typed);
+
+    task_create(&clock_task, "clock", show_clock, 0, 1, clock_stack, STACK_WORDS);
+    task_create(&echo_task, "echo", echo, 0, 2, echo_stack, STACK_WORDS);
     kernel_start();
 }

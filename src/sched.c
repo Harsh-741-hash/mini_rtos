@@ -16,6 +16,11 @@ static task_t *task_of(list_node_t *node)
     return (task_t *)(void *)((char *)node - offsetof(task_t, node));
 }
 
+static task_t *waiting_task_of(list_node_t *node)
+{
+    return (task_t *)(void *)((char *)node - offsetof(task_t, wait_node));
+}
+
 /* True if tick a comes after tick b. Comparing the difference instead of the
    values keeps this right when the counter wraps, as long as the two are less
    than half its range apart. */
@@ -38,6 +43,8 @@ void sched_make_ready(task_t *task)
     list_insert_before(&ready[task->priority], &task->node);
     ready_bits |= 1u << task->priority;
     task->is_ready = true;
+    task->is_delayed = false;
+    task->is_waiting = false;
 }
 
 static void remove_from_ready(task_t *task)
@@ -49,10 +56,10 @@ static void remove_from_ready(task_t *task)
     task->is_ready = false;
 }
 
-void sched_delay(task_t *task, uint32_t wake_tick)
+static void add_to_delayed(task_t *task, uint32_t wake_tick)
 {
-    remove_from_ready(task);
     task->wake_tick = wake_tick;
+    task->is_delayed = true;
 
     /* Tasks that wake on the same tick stay in the order they came. */
     list_node_t *position = delayed.next;
@@ -63,6 +70,46 @@ void sched_delay(task_t *task, uint32_t wake_tick)
     list_insert_before(position, &task->node);
 }
 
+void sched_delay(task_t *task, uint32_t wake_tick)
+{
+    remove_from_ready(task);
+    add_to_delayed(task, wake_tick);
+}
+
+void sched_wait(task_t *task, list_node_t *waiters, bool has_timeout,
+                uint32_t wake_tick)
+{
+    remove_from_ready(task);
+    task->is_waiting = true;
+    task->timed_out = false;
+
+    /* Most urgent first, and behind those of the same priority. */
+    list_node_t *position = waiters->next;
+    while (position != waiters
+           && waiting_task_of(position)->priority >= task->priority) {
+        position = position->next;
+    }
+    list_insert_before(position, &task->wait_node);
+
+    if (has_timeout) {
+        add_to_delayed(task, wake_tick);
+    }
+}
+
+task_t *sched_wake_one(list_node_t *waiters)
+{
+    if (list_is_empty(waiters)) {
+        return NULL;
+    }
+    task_t *task = waiting_task_of(waiters->next);
+    list_remove(&task->wait_node);
+    if (task->is_delayed) {
+        list_remove(&task->node); /* the timeout no longer matters */
+    }
+    sched_make_ready(task);
+    return task;
+}
+
 void sched_wake_due(uint32_t now)
 {
     while (!list_is_empty(&delayed)) {
@@ -71,6 +118,10 @@ void sched_wake_due(uint32_t now)
             break;
         }
         list_remove(&first->node);
+        if (first->is_waiting) {
+            list_remove(&first->wait_node); /* it gave up */
+            first->timed_out = true;
+        }
         sched_make_ready(first);
     }
 }

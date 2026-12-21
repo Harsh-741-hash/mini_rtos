@@ -7,14 +7,14 @@
 #define STACK_WORDS  128
 #define NVIC_ISER0   (*(volatile uint32_t *)0xE000E100u)
 #define NVIC_ISPR0   (*(volatile uint32_t *)0xE000E200u)
-#define UART0_RX_BIT (1u << 0)
+#define UART0_TX_BIT (1u << 1)
 
 static task_t tasks[2];
 static uint32_t stacks[2][STACK_WORDS];
 static volatile uint32_t handler_runs;
 static volatile uint32_t task_ran[2];
 
-void UART0_RX_Handler(void)
+void UART0_TX_Handler(void)
 {
     handler_runs++;
     task_yield();
@@ -36,8 +36,8 @@ int main(void)
 {
     test_start();
 
-    NVIC_ISER0 = UART0_RX_BIT;
-    NVIC_ISPR0 = UART0_RX_BIT;
+    NVIC_ISER0 = UART0_TX_BIT;
+    NVIC_ISPR0 = UART0_TX_BIT;
     __asm__ volatile("dsb\n isb");
     CHECK(handler_runs == 1);
 
@@ -47,6 +47,6 @@ int main(void)
     }
 
     __asm__ volatile("cpsid i");
-    NVIC_ISPR0 = UART0_RX_BIT;
+    NVIC_ISPR0 = UART0_TX_BIT;
     kernel_start();
 }

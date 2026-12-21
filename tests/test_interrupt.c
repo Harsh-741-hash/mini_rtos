@@ -1,5 +1,5 @@
 /* A task switch or a tick must never cut into another interrupt handler, even
-   a low-priority one. The UART receive interrupt is triggered by software. */
+   a low-priority one. The UART transmit interrupt is triggered by software. */
 
 #include "task.h"
 #include "test.h"
@@ -10,15 +10,15 @@
 
 #define NVIC_ISER0     (*(volatile uint32_t *)0xE000E100u)
 #define NVIC_ISPR0     (*(volatile uint32_t *)0xE000E200u)
-#define NVIC_IPR0      (*(volatile uint32_t *)0xE000E400u)
-#define UART0_RX_BIT   (1u << 0)
+#define NVIC_IPR1      (*(volatile uint8_t *)0xE000E401u) /* of interrupt 1 */
+#define UART0_TX_BIT   (1u << 1)
 #define LOW_PRIORITY   0x80u /* lower than the default 0, above the kernel's */
 
 static task_t checker, other;
 static uint32_t checker_stack[STACK_WORDS], other_stack[STACK_WORDS];
 static volatile uint32_t other_runs, handler_runs;
 
-void UART0_RX_Handler(void)
+void UART0_TX_Handler(void)
 {
     uint32_t runs_before = other_runs;
     uint32_t ticks_before = tick_count();
@@ -38,15 +38,15 @@ void UART0_RX_Handler(void)
 
 static void trigger_handler(void)
 {
-    NVIC_ISPR0 = UART0_RX_BIT;
+    NVIC_ISPR0 = UART0_TX_BIT;
     __asm__ volatile("dsb\n isb");
 }
 
 static void run_checker(void *arg)
 {
     (void)arg;
-    NVIC_IPR0 = LOW_PRIORITY;
-    NVIC_ISER0 = UART0_RX_BIT;
+    NVIC_IPR1 = LOW_PRIORITY;
+    NVIC_ISER0 = UART0_TX_BIT;
 
     /* Start straight after a tick, so that the next one is not due yet. */
     uint32_t ticks_before = tick_count();

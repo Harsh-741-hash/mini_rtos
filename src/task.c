@@ -8,6 +8,7 @@
 #include "board.h"
 #include "critical.h"
 #include "fault.h"
+#include "kernel.h"
 #include "sched.h"
 
 #define SCB_ICSR        (*(volatile uint32_t *)0xE000ED04u)
@@ -201,8 +202,9 @@ void task_yield(void)
     critical_exit(state);
 }
 
-/* Enters a critical section, but only where the task is able to sleep. */
-static uint32_t enter_blocking_call(void)
+/* Stops the kernel if the caller cannot be put to sleep. The state is from the
+   critical_enter() that the caller has just done. */
+static void check_can_sleep(uint32_t state)
 {
     uint32_t exception;
     __asm__ volatile("mrs %0, ipsr" : "=r"(exception));
@@ -210,12 +212,33 @@ static uint32_t enter_blocking_call(void)
     if (current_task == NULL) {
         kernel_panic("cannot sleep before kernel_start", "");
     }
-    uint32_t state = critical_enter();
     if (state != 0 || exception != 0) {
         kernel_panic("cannot sleep in a critical section or interrupt: ",
                      current_task->name);
     }
-    return state;
+}
+
+bool task_wait(list_node_t *waiters, uint32_t timeout, uint32_t state)
+{
+    check_can_sleep(state);
+    if (timeout > TASK_MAX_DELAY && timeout != WAIT_FOREVER) {
+        kernel_panic("timeout too long: ", current_task->name);
+    }
+
+    task_t *self = current_task;
+    sched_wait(self, waiters, timeout != WAIT_FOREVER, kernel_ticks + timeout + 1);
+    request_switch();
+    critical_exit(state); /* sleeps here */
+    return !self->timed_out;
+}
+
+task_t *task_wake_one(list_node_t *waiters)
+{
+    task_t *task = sched_wake_one(waiters);
+    if (task != NULL) {
+        request_switch();
+    }
+    return task;
 }
 
 void task_delay(uint32_t ticks)
@@ -225,7 +248,8 @@ void task_delay(uint32_t ticks)
         return;
     }
 
-    uint32_t state = enter_blocking_call();
+    uint32_t state = critical_enter();
+    check_can_sleep(state);
     if (ticks > TASK_MAX_DELAY) {
         kernel_panic("delay too long: ", current_task->name);
     }
@@ -237,7 +261,8 @@ void task_delay(uint32_t ticks)
 
 bool task_delay_until(uint32_t *last_wake, uint32_t period)
 {
-    uint32_t state = enter_blocking_call();
+    uint32_t state = critical_enter();
+    check_can_sleep(state);
     if (period > TASK_MAX_DELAY) {
         kernel_panic("delay too long: ", current_task->name);
     }

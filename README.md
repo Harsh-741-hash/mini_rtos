@@ -2,7 +2,7 @@
 
 A small preemptive RTOS kernel for the ARM Cortex-M3, written in C with a little assembly. It targets the `mps2-an385` board emulated by QEMU, so no hardware is needed to run it.
 
-**Status:** early. Tasks have fixed priorities, can sleep, and are preempted by a 1 kHz tick. They have no way to signal each other or pass data yet.
+**Status:** early. Tasks have fixed priorities, can sleep, and are preempted by a 1 kHz tick. Semaphores and message queues work between tasks and from interrupts. There is no mutex yet.
 
 ## Build and run
 
@@ -16,7 +16,6 @@ The scheduler logic is also tested on the PC, against a simpler model and with m
 
 ## Planned
 
-- Semaphores and message queues
 - Mutexes with priority inheritance
 - Stack overflow detection
 

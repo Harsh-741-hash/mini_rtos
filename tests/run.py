@@ -27,6 +27,7 @@ EXPECTED = {
     "selftest_small_stack": "fault",
     "selftest_bad_priority": "fault",
     "selftest_delay_critical": "fault",
+    "selftest_wait_in_irq": "fault",
 }
 
 EXPECTED_TEXT = {
@@ -37,6 +38,7 @@ EXPECTED_TEXT = {
     "selftest_small_stack": "stack too small: tiny\n",
     "selftest_bad_priority": "priority out of range: zero\n",
     "selftest_delay_critical": "cannot sleep in a critical section or interrupt: sleeper\n",
+    "selftest_wait_in_irq": "cannot sleep in a critical section or interrupt: victim\n",
     "test_uart": "0123456789" * 500 + "\n0x0123abcd\n",
 }
 
@@ -47,8 +49,12 @@ EXPECTED_TEXT = {
 # in the same place on every run.
 ICOUNT = {
     "test_critical", "test_delay", "test_interrupt", "test_priority",
-    "test_race", "test_switch", "test_tick", "test_wrap",
+    "test_queue_timeout", "test_race", "test_semaphore", "test_switch",
+    "test_tick", "test_wrap",
 }
+
+# Typed into the UART while the test runs.
+INPUT = {"test_uart_rx": b"0123456789" * 101}
 
 
 def run(elf):
@@ -64,7 +70,7 @@ def run(elf):
     try:
         done = subprocess.run(
             command,
-            stdin=subprocess.DEVNULL,
+            input=INPUT.get(elf.stem, b""),
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             timeout=HANG_TIMEOUT_S if hang_expected else TIMEOUT_S,

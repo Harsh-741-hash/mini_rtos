@@ -7,6 +7,7 @@ $ arm-none-eabi-gcc --version
 arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119
 
 $ make
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/events.c -o build/events.o
 arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/fault.c -o build/fault.o
 arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/main.c -o build/main.o
 arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/mutex.c -o build/mutex.o
@@ -15,13 +16,16 @@ arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall
 arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/semaphore.c -o build/semaphore.o
 arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/startup.c -o build/startup.o
 arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/task.c -o build/task.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/trace.c -o build/trace.o
 arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/uart.c -o build/uart.o
-arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -nostdlib -T linker.ld -Wl,--gc-sections,--fatal-warnings -Wl,-Map=build/mini-rtos.map build/fault.o build/main.o build/mutex.o build/queue.o build/sched.o build/semaphore.o build/startup.o build/task.o build/uart.o -lgcc -o build/mini-rtos.elf
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -nostdlib -T linker.ld -Wl,--gc-sections,--fatal-warnings -Wl,-Map=build/mini-rtos.map build/events.o build/fault.o build/main.o build/mutex.o build/queue.o build/sched.o build/semaphore.o build/startup.o build/task.o build/trace.o build/uart.o -lgcc -o build/mini-rtos.elf
 arm-none-eabi-size build/mini-rtos.elf
    text	   data	    bss	    dec	    hex	filename
-   5736	      0	   3636	   9372	   249c	build/mini-rtos.elf
+   7764	      0	   3964	  11728	   2dd0	build/mini-rtos.elf
 
 $ make analyze
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -O2 -fanalyzer -Wshadow -Wconversion -Wundef \
+	-Wstrict-prototypes -Wcast-align=strict -c src/events.c -o /dev/null
 arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -O2 -fanalyzer -Wshadow -Wconversion -Wundef \
 	-Wstrict-prototypes -Wcast-align=strict -c src/fault.c -o /dev/null
 arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -O2 -fanalyzer -Wshadow -Wconversion -Wundef \
@@ -39,6 +43,8 @@ arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall
 arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -O2 -fanalyzer -Wshadow -Wconversion -Wundef \
 	-Wstrict-prototypes -Wcast-align=strict -c src/task.c -o /dev/null
 arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -O2 -fanalyzer -Wshadow -Wconversion -Wundef \
+	-Wstrict-prototypes -Wcast-align=strict -c src/trace.c -o /dev/null
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -O2 -fanalyzer -Wshadow -Wconversion -Wundef \
 	-Wstrict-prototypes -Wcast-align=strict -c src/uart.c -o /dev/null
 
 $ make -j4 -s test
@@ -48,6 +54,7 @@ ok    mini-rtos
 ok    test_critical
 ok    test_delay
 ok    test_early_irq
+ok    test_events
 ok    test_inherit
 ok    test_interrupt
 ok    test_inversion
@@ -65,14 +72,19 @@ ok    test_startup
 ok    test_stress
 ok    test_switch
 ok    test_tick
+ok    test_trace
 ok    test_uart
 ok    test_uart_rx
+ok    test_uart_tx
+ok    test_uart_tx_irq
 ok    test_wrap
 ok    selftest_bad_priority
 ok    selftest_badstack
+ok    selftest_deadlock
 ok    selftest_delay_critical
 ok    selftest_fail
 ok    selftest_fault
+ok    selftest_fault_irq
 ok    selftest_fault_psp
 ok    selftest_hang
 ok    selftest_mutex_irq
@@ -85,34 +97,69 @@ ok    selftest_overflow_jump
 ok    selftest_overflow_no_mpu
 ok    selftest_small_stack
 ok    selftest_task_return
+ok    selftest_task_twice
+ok    selftest_uart_panic
+ok    selftest_wait_early
 ok    selftest_wait_in_irq
-42 of 42 passed
+51 of 51 passed
+
+$ make -s timeline
 
 The measurements in the README:
 
 $ qemu-system-arm -M mps2-an385 -display none -monitor none -serial stdio -semihosting -icount shift=5,sleep=off -kernel build/tests/test_race.elf
-additions lost without protection: 400216
+additions lost without protection: 395488
 PASS
 
 $ qemu-system-arm -M mps2-an385 -display none -monitor none -serial stdio -semihosting -icount shift=5,sleep=off -kernel build/tests/test_inversion.elf
 ticks waited with a semaphore: 55, with a mutex: 5
+trace begin
+0	high
+15	medium
+30	low
+45	idle
+200012	low
+200015	low	gets the lock
+202013	high
+202015	high	wants it
+202030	low
+203013	medium
+253015	low
+257757	low	gives it back
+257770	high
+257773	high	gets it
+257788	low
+257803	idle
+400012	low
+400015	low	gets the lock
+402013	high
+402015	high	wants it
+402032	low
+407743	low	gives it back
+407759	high
+407762	high	gets it
+407827	medium
+457015	low
+457030	idle
+608012	high
+trace end, 0 lost
 PASS
 
 The stress test, one seed at a time:
 
-seed 1: mutex locks 3941, priority found raised 1050, timeouts 778, history 0xca9b4db0 PASS
-seed 2: mutex locks 3788, priority found raised 1272, timeouts 910, history 0x07326919 PASS
-seed 3: mutex locks 3825, priority found raised 1255, timeouts 853, history 0xff896b9c PASS
-seed 4: mutex locks 3911, priority found raised 1048, timeouts 950, history 0x8798c557 PASS
-seed 5: mutex locks 3694, priority found raised 583, timeouts 895, history 0x2a653e1d PASS
-seed 6: mutex locks 3634, priority found raised 851, timeouts 843, history 0xd6465b5b PASS
-seed 7: mutex locks 3951, priority found raised 1458, timeouts 948, history 0x8fbc36b6 PASS
-seed 8: mutex locks 3666, priority found raised 582, timeouts 941, history 0xbe0d1abc PASS
-seed 9: mutex locks 3724, priority found raised 1082, timeouts 850, history 0xcb718789 PASS
-seed 10: mutex locks 3890, priority found raised 1084, timeouts 909, history 0xe4d0cbdb PASS
-seed 11: mutex locks 3917, priority found raised 659, timeouts 849, history 0x2d513c9a PASS
-seed 12: mutex locks 3673, priority found raised 582, timeouts 887, history 0x2638daf8 PASS
-seed 100: mutex locks 3747, priority found raised 1051, timeouts 868, history 0x1e717022 PASS
-seed 101: mutex locks 3994, priority found raised 680, timeouts 913, history 0xc54413b8 PASS
-seed 102: mutex locks 4007, priority found raised 933, timeouts 884, history 0x3b375687 PASS
-seed 103: mutex locks 3836, priority found raised 1134, timeouts 849, history 0x8cacbbd7 PASS
+seed 1: mutex locks 3687, priority found raised 993, timeouts 1049, history 0x71ec9cd4 PASS
+seed 2: mutex locks 3952, priority found raised 1383, timeouts 1032, history 0x4747ee3e PASS
+seed 3: mutex locks 3752, priority found raised 1113, timeouts 1097, history 0xb4de532f PASS
+seed 4: mutex locks 3820, priority found raised 1092, timeouts 1097, history 0xb4f34b91 PASS
+seed 5: mutex locks 3641, priority found raised 591, timeouts 1018, history 0x5c873720 PASS
+seed 6: mutex locks 3690, priority found raised 995, timeouts 997, history 0x84f3c89c PASS
+seed 7: mutex locks 3794, priority found raised 1368, timeouts 1134, history 0x5c5afc4d PASS
+seed 8: mutex locks 3516, priority found raised 708, timeouts 1038, history 0x79465800 PASS
+seed 9: mutex locks 3803, priority found raised 1152, timeouts 1153, history 0x1d317617 PASS
+seed 10: mutex locks 3737, priority found raised 1128, timeouts 1183, history 0xcc96fd58 PASS
+seed 11: mutex locks 3643, priority found raised 671, timeouts 1012, history 0xb0c6fe7c PASS
+seed 12: mutex locks 3923, priority found raised 763, timeouts 1002, history 0xd036789a PASS
+seed 100: mutex locks 3775, priority found raised 1135, timeouts 1156, history 0xd4156320 PASS
+seed 101: mutex locks 3829, priority found raised 677, timeouts 1077, history 0x58718a23 PASS
+seed 102: mutex locks 3544, priority found raised 862, timeouts 1004, history 0xd1ccd171 PASS
+seed 103: mutex locks 3818, priority found raised 1008, timeouts 1121, history 0xa56a1b35 PASS

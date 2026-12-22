@@ -1,5 +1,7 @@
 # Mini RTOS
 
+[![test](https://github.com/Harsh-741-hash/mini_rtos/actions/workflows/test.yml/badge.svg)](https://github.com/Harsh-741-hash/mini_rtos/actions/workflows/test.yml)
+
 A small real-time operating system kernel for the ARM Cortex-M3, written in C with a little assembly. It runs on QEMU's emulated `mps2-an385` board, so you can try it without any hardware.
 
 ![The demo running in a terminal](docs/demo.gif)
@@ -11,9 +13,13 @@ The demo has four tasks that share a queue, a semaphore and two mutexes. At the 
 - Up to seven task priorities, plus an idle task. The most urgent task always runs, and tasks of equal priority take turns.
 - A 1 kHz tick, delays, and periodic wake-ups that do not drift
 - Counting semaphores and message queues, with timeouts, for tasks and interrupt handlers
+- Event flags, to wait for any or all of several things at once
 - Mutexes with priority inheritance, also along a chain of tasks
+- Deadlock detection: if tasks wait for each other's mutexes in a circle, the kernel stops and names them
 - Stack overflow detection, with the memory protection unit and a check at every task switch
-- A fault report with the task's name, the registers and the cause
+- A fault report with the task or interrupt it happened in, the registers and the cause
+- UART output sent by an interrupt, so tasks do not wait for it unless the buffer is full
+- A trace of every task switch, and a script that draws it
 - No heap: all memory is given to the kernel when a task or queue is created
 
 ## Run it
@@ -32,6 +38,7 @@ Type `help` for the commands. Press Ctrl-A, then X to quit.
 ```bash
 make test      # run every test
 make analyze   # check the kernel with GCC's static analyzer
+make timeline  # draw the picture below again, as build/timeline.svg
 ```
 
 ## Using it
@@ -92,19 +99,27 @@ The CPU saves half of the registers by itself when an exception starts, and the 
 | `src/startup.c`, `linker.ld` | vector table, reset code and memory layout |
 | `src/task.c` | everything about tasks that touches the hardware |
 | `src/sched.c` | which task runs next, without any hardware access |
-| `src/semaphore.c`, `src/queue.c`, `src/mutex.c` | ways for tasks to work together |
+| `src/semaphore.c`, `src/queue.c`, `src/events.c`, `src/mutex.c` | ways for tasks to work together |
+| `src/uart.c` | serial input and output |
+| `src/trace.c`, `tools/timeline.py` | recording task switches, and drawing them |
 | `src/fault.c` | what is printed when something goes wrong |
 | `src/main.c` | the demo |
 
+## Priority inheritance in one picture
+
+![Three tasks, first with a semaphore and then with a mutex](docs/timeline.svg)
+
+This is a recorded run. `high` needs a lock that `low` is holding. With a semaphore, `medium` gets in the way, and `high` has to wait for both of them. With a mutex, `low` runs at the priority of `high` until it gives the lock back.
+
 ## Testing
 
-`make test` runs 42 programs in QEMU and 2 on the PC. The two on the PC compare the scheduler and the mutexes with simpler models, with GCC's memory checks turned on. 18 of the programs in QEMU fail, hang or crash on purpose, to prove that this gets noticed.
+`make test` runs 51 programs in QEMU and 2 on the PC. The two on the PC compare the scheduler and the mutexes with simpler models, with GCC's memory checks turned on. 23 of the programs in QEMU fail, hang or crash on purpose, to prove that this gets noticed.
 
 Two results, from [the log of a full run](docs/test-log.txt):
 
 | Test | Without | With |
 |---|---|---|
-| Two tasks each add 1 to a shared counter a million times | 400,216 of 2,000,000 additions lost | none lost in a critical section |
+| Two tasks each add 1 to a shared counter a million times | 395,488 of 2,000,000 additions lost | none lost in a critical section |
 | A high-priority task needs a lock that a low-priority task holds | waits 55 ticks with a semaphore | waits 5 ticks with a mutex |
 
 The stress test runs eight tasks and an interrupt that do random things, with 16 different seeds, and checks that nothing was lost.
@@ -117,7 +132,7 @@ The stress test runs eight tasks and an interrupt that do random things, with 16
 - Tasks are not protected from each other. They all run privileged, and the guard only covers the end of the running task's own stack.
 - An overflow that jumps over the guard is found at the next task switch, after the damage is done. If it leaves the end of the stack untouched and has gone back by then, it is missed. The stack used by interrupt handlers is not checked.
 - Tasks cannot be created after the start or deleted, and mutexes have no timeout.
-- Priority inheritance does not prevent deadlock. Always lock several mutexes in the same order.
+- Deadlocks are reported but not prevented, and only those between mutexes. Tasks that wait for each other through queues or semaphores just stop.
 
 ## Tools
 

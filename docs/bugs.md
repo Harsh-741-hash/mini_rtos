@@ -49,3 +49,17 @@ The more interesting mistakes found while building this, and the test that now g
 **Cause:** not fully explained. It only happened when the emulated CPU went idle. With one extra task that never sleeps, 36 of 36 runs repeated exactly.
 **Fix:** 12 of the 16 seeds keep the CPU busy, and one of them runs twice to compare. The other 4 do test idling.
 **Test:** [test_stress.c](../tests/test_stress.c)
+
+## A crash report blamed the wrong task
+
+**Seen:** an interrupt handler that crashed on purpose was reported as a fault in the task it had interrupted.
+**Cause:** the report always printed `current_task`, which does not change during an interrupt.
+**Fix:** read from the saved registers whether a handler was running, and name that instead.
+**Test:** [selftest_fault_irq.c](../tests/selftest_fault_irq.c)
+
+## A wrong call wrote into the vector table
+
+**Seen:** waiting for an empty queue before the kernel had started gave the right error message, but had already changed the word at address `0x24`. That entry is unused, so nothing else went wrong.
+**Cause:** the queue stored a pointer in `current_task` before checking that there was a task. A null pointer plus an offset is a valid address here, because the vector table starts at 0.
+**Fix:** every call that may wait checks first. It also checks when it would not have to wait this time, so that a mistake shows up at once.
+**Test:** [selftest_wait_early.c](../tests/selftest_wait_early.c), [selftest_wait_in_irq.c](../tests/selftest_wait_in_irq.c)

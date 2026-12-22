@@ -24,5 +24,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build
         run: make
+      - name: Analyze
+        run: make analyze
       - name: Test
         run: make test

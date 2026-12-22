@@ -74,6 +74,20 @@ void uart_put_hex(uint32_t value)
     }
 }
 
+void uart_put_dec(uint32_t value)
+{
+    char digits[10]; /* enough for 4294967295 */
+    int count = 0;
+
+    do {
+        digits[count++] = (char)('0' + value % 10);
+        value /= 10;
+    } while (value > 0);
+    while (count > 0) {
+        uart_putc(digits[--count]);
+    }
+}
+
 void uart_receive_into(queue_t *queue)
 {
     receive_queue = queue;

@@ -55,14 +55,22 @@ $(HOST_TESTS): $(wildcard src/*.h) Makefile
 		-fsanitize=address,undefined -fno-sanitize-recover=all \
 		$(filter %.c,$^) -o $@
 
-test: $(TEST_ELFS) $(HOST_TESTS)
+test: $(ELF) $(TEST_ELFS) $(HOST_TESTS)
 	$(BUILD)/host_sched
 	$(BUILD)/host_mutex
-	python3 tests/run.py $(TEST_ELFS)
+	python3 tests/run.py $(ELF) $(TEST_ELFS)
+
+# Lets GCC follow the paths through the code and look for mistakes, with more
+# warnings than the normal build.
+analyze: $(SRCS:src/%.c=analyze-%)
+
+analyze-%: src/%.c
+	$(CC) $(CFLAGS) -O2 -fanalyzer -Wshadow -Wconversion -Wundef \
+		-Wstrict-prototypes -Wcast-align=strict -c $< -o /dev/null
 
 clean:
 	rm -rf $(BUILD)
 
 -include $(OBJS:.o=.d) $(TEST_OBJS:.o=.d)
 
-.PHONY: all run test clean
+.PHONY: all run test analyze clean

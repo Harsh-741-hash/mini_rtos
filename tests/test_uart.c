@@ -13,6 +13,12 @@ int main(void)
     uart_puts("\n");
     uart_put_hex(0x0123ABCDu);
     uart_puts("\n");
+    uart_put_dec(0);
+    uart_puts(" ");
+    uart_put_dec(1090);
+    uart_puts(" ");
+    uart_put_dec(4294967295u);
+    uart_puts("\n");
 
     test_pass();
 }

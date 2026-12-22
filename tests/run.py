@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Run each test program in QEMU and check how it ended.
 
-Usage: run.py build/tests/*.elf
+Usage: run.py build/mini-rtos.elf build/tests/*.elf
 """
 
+import os
 import re
+import select
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -55,7 +58,7 @@ EXPECTED_TEXT = {
     "selftest_overflow_irq": "task  full\nstack overflow\nthe registers could not be saved\n",
     "selftest_overflow_jump": "stack overflow in task: jumper\n",
     "selftest_overflow_no_mpu": "stack overflow in task: careless\n",
-    "test_uart": "0123456789" * 500 + "\n0x0123abcd\n",
+    "test_uart": "0123456789" * 500 + "\n0x0123abcd\n0 1090 4294967295\n",
 }
 
 
@@ -66,13 +69,14 @@ EXPECTED_TEXT = {
 ICOUNT = {
     "test_critical", "test_delay", "test_inherit", "test_interrupt",
     "test_inversion", "test_priority", "test_queue_timeout", "test_race",
-    "test_semaphore", "test_start_storm", "test_switch", "test_tick",
-    "test_wrap",
+    "test_semaphore", "test_start_storm", "test_stress", "test_switch",
+    "test_tick", "test_wrap",
 }
 
 # Tests that run several times, with a different number in TEST_PARAMETER.
 PARAMETERS = {
     "test_start_storm": range(4, 50),  # timer counts between interrupts
+    "test_stress": [*range(1, 13), *range(100, 104)],  # random seeds
 }
 PARAMETER_ADDRESS = 0x20300000
 
@@ -149,8 +153,56 @@ def find_problem(elf, parameter=None):
     return None, output
 
 
+# What to type into the demo, and what must then appear.
+DEMO = [
+    ("", r"boot ok.*> $"),
+    ("help\r", r"stack, to see it caught\n> $"),
+    ("wrong\r", r"unknown command, try help\n> $"),
+    ("taskz\x7fs\r", r"sensor: priority 4, stack never used \d+ of 160 words\n.*> $"),
+    ("stats\r", r"readings [1-9]\d*, smallest 20\d, largest 2\d\d, average 2\d\d\n> $"),
+    ("time\r", r"tick \d+\n> $"),
+    ("crash\r", r"task  shell\nstack overflow\n.*hfsr +0x\w{8}\n"),
+]
+
+
+def check_demo(elf):
+    """Use the demo program the way a person would."""
+    demo = subprocess.Popen(
+        ["qemu-system-arm", "-M", "mps2-an385", "-display", "none",
+         "-monitor", "none", "-serial", "stdio", "-kernel", str(elf)],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    )
+    try:
+        for typed, expected in DEMO:
+            if typed == "stats\r":
+                time.sleep(0.5)  # let some readings come in
+            demo.stdin.write(typed.encode())
+            demo.stdin.flush()
+            output = ""
+            deadline = time.monotonic() + 10
+            while not re.search(expected, output, re.DOTALL):
+                left = deadline - time.monotonic()
+                if left <= 0 or not select.select([demo.stdout], [], [], left)[0]:
+                    return f"no proper answer to {typed!r}", output
+                output += os.read(demo.stdout.fileno(), 4096).decode("ascii", "replace")
+                output = output.replace("\r\n", "\n")
+        return None, ""
+    finally:
+        demo.kill()
+        demo.wait()
+
+
 def check(elf):
     """Run a test as often as it asks for, and stop at the first problem."""
+    if elf.stem == "mini-rtos":
+        return check_demo(elf)
+
+    if elf.stem == "test_stress":
+        # The same seed must give the same run, or a failure cannot be repeated.
+        first, second = run(elf, 1), run(elf, 1)
+        if first != second:
+            return "two runs with seed 1 differ", first[1] + second[1]
+
     for parameter in PARAMETERS.get(elf.stem, [None]):
         problem, output = find_problem(elf, parameter)
         if problem is not None:

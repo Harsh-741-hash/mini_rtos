@@ -48,7 +48,12 @@ void test_fail(const char *what)
     qemu_exit(EXIT_FAIL);
 }
 
+__attribute__((weak)) void test_after_fault(void)
+{
+}
+
 void fault_stop(void)
 {
+    test_after_fault();
     qemu_exit(EXIT_FAULT);
 }

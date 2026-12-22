@@ -11,6 +11,9 @@ extern task_t *volatile current_task;
    soon as interrupts are on and no interrupt handler is active. */
 void task_request_switch(void);
 
+/* True if this address is where the current task's stack overflows to. */
+bool task_is_stack_overflow(uint32_t address);
+
 /* True inside any interrupt or exception handler. */
 bool task_in_interrupt(void);
 

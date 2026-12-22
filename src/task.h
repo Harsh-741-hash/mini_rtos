@@ -12,8 +12,9 @@
 /* A higher number is more urgent. Priority 0 belongs to the idle task. */
 #define TASK_PRIORITIES 8
 
-/* 16 words hold the saved registers; the rest is room for the task's calls. */
-#define TASK_MIN_STACK_WORDS 64
+/* Of these, 16 hold the saved registers, up to 23 at the far end are kept free
+   to catch overflows, and the rest is room for the task's calls. */
+#define TASK_MIN_STACK_WORDS 96
 
 /* The longest delay. Anything more would look like the past. */
 #define TASK_MAX_DELAY 0x7FFFFFFEu
@@ -29,6 +30,8 @@ typedef struct task {
     list_node_t node;      /* in a ready list or the delayed list */
     list_node_t wait_node; /* in the list of whatever it waits for */
     const char *name;
+    uint32_t *stack;  /* its lowest address, where an overflow arrives */
+    uint32_t guard;   /* address of the protected 32 bytes in the stack */
     list_node_t *waiters; /* the list that wait_node is in */
     void *wait_item;      /* used by queues */
     struct mutex *held;       /* the mutexes it owns */
@@ -77,6 +80,9 @@ void task_delay(uint32_t ticks);
    working does not add up. If that tick has already come, it returns false
    without sleeping. */
 bool task_delay_until(uint32_t *last_wake, uint32_t period);
+
+/* How many words of its stack a task has never used so far. */
+size_t task_stack_unused(const task_t *task);
 
 /* Ticks since kernel_start(). Wraps to 0 after about 49 days. */
 uint32_t tick_count(void);

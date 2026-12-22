@@ -18,6 +18,11 @@
 #define SYST_RVR        (*(volatile uint32_t *)0xE000E014u)
 #define SYST_CVR        (*(volatile uint32_t *)0xE000E018u)
 
+#define MPU_TYPE        (*(volatile uint32_t *)0xE000ED90u)
+#define MPU_CTRL        (*(volatile uint32_t *)0xE000ED94u)
+#define MPU_RBAR        (*(volatile uint32_t *)0xE000ED9Cu)
+#define MPU_RASR        (*(volatile uint32_t *)0xE000EDA0u)
+
 #define ICSR_PENDSVSET  (1u << 28)
 /* A chip may have fewer than 8 priority bits; it then ignores the low ones. */
 #define LOWEST_PRIORITY      0xFFu
@@ -28,7 +33,26 @@
 #define SYST_CSR_TICKINT   (1u << 1)
 #define SYST_CSR_CPU_CLOCK (1u << 2)
 
+#define MPU_CTRL_ENABLE     (1u << 0)
+#define MPU_CTRL_PRIVDEFENA (1u << 2) /* everything else stays as it was */
+#define MPU_RBAR_VALID      (1u << 4) /* use the region number in bits 0-3 */
+#define MPU_RASR_ENABLE     (1u << 0)
+#define MPU_RASR_32_BYTES   (4u << 1) /* 2 to the power of 4 + 1 */
+#define MPU_RASR_SRAM       (6u << 16) /* shareable, write-through */
+#define MPU_RASR_READ_ONLY  (5u << 24) /* the check below still has to read it */
+#define MPU_RASR_NO_EXECUTE (1u << 28)
+
 #define XPSR_THUMB      (1u << 24)
+
+/* The smallest region an MPU can protect; it must also be aligned to this. */
+#define GUARD_BYTES     32u
+
+/* What the CPU saves for an exception. When the MPU stops an overflow, the CPU
+   still saves this much below the guard, so there has to be room for it. */
+#define FRAME_BYTES     32u
+
+/* Unlikely to be written by a program, and not a valid address either. */
+#define STACK_PATTERN   0xA5A5A5A5u
 
 /* Not static, because the assembly below refers to it by name. */
 task_t *volatile current_task;
@@ -57,6 +81,12 @@ static void add_task(task_t *task, const char *name, void (*entry)(void *),
     if (stack_words < TASK_MIN_STACK_WORDS) {
         kernel_panic("stack too small: ", name);
     }
+
+    for (size_t i = 0; i < stack_words; i++) {
+        stack[i] = STACK_PATTERN;
+    }
+    task->stack = stack;
+    task->guard = ((uint32_t)stack + FRAME_BYTES + GUARD_BYTES - 1) & ~(GUARD_BYTES - 1);
 
     /* Stacks grow down, and the CPU expects 8-byte alignment. */
     uint32_t *sp = (uint32_t *)((uintptr_t)(stack + stack_words) & ~(uintptr_t)7);
@@ -143,10 +173,65 @@ void kernel_start(void)
     start_first_task();
 }
 
+/* Moves the protected region to the current task's stack. From then on, writing
+   there causes a fault. */
+static void move_guard(void)
+{
+    if (MPU_TYPE != 0) { /* not every Cortex-M3 has an MPU */
+        MPU_RBAR = current_task->guard | MPU_RBAR_VALID;
+        __asm__ volatile("dsb\n isb");
+    }
+}
+
+static void start_guard(void)
+{
+    move_guard();
+    if (MPU_TYPE != 0) {
+        MPU_RASR = MPU_RASR_NO_EXECUTE | MPU_RASR_READ_ONLY | MPU_RASR_SRAM
+                 | MPU_RASR_32_BYTES | MPU_RASR_ENABLE;
+        MPU_CTRL = MPU_CTRL_PRIVDEFENA | MPU_CTRL_ENABLE;
+        __asm__ volatile("dsb\n isb");
+    }
+}
+
+bool task_is_stack_overflow(uint32_t address)
+{
+    return current_task != NULL
+        && address >= (uint32_t)current_task->stack
+        && address < current_task->guard + GUARD_BYTES;
+}
+
+/* Finds what the MPU cannot: an overflow that jumped over the guard, or any at
+   all on a chip without an MPU. By now the damage is done, and an overflow that
+   left the pattern alone and has gone back again is missed. */
+static void check_stack(const task_t *task)
+{
+    const uint32_t *end = (const uint32_t *)(task->guard + GUARD_BYTES);
+    bool intact = task->sp >= end;
+
+    for (const uint32_t *word = task->stack; word < end; word++) {
+        intact = intact && *word == STACK_PATTERN;
+    }
+    if (!intact) {
+        kernel_panic("stack overflow in task: ", task->name);
+    }
+}
+
+size_t task_stack_unused(const task_t *task)
+{
+    size_t unused = 0;
+    while (task->stack[unused] == STACK_PATTERN) {
+        unused++;
+    }
+    return unused;
+}
+
 /* Called from SVC_Handler, which the tick cannot interrupt. Any earlier, and a
    tick could ask for a switch before there is a task to switch from. */
-__attribute__((used)) static void start_tick(void)
+__attribute__((used)) static void prepare_first_task(void)
 {
+    start_guard();
+
     SYST_RVR = CPU_CLOCK_HZ / TICK_HZ - 1; /* it counts down to 0 inclusive */
     SYST_CVR = 0;
     SYST_CSR = SYST_CSR_CPU_CLOCK | SYST_CSR_TICKINT | SYST_CSR_ENABLE;
@@ -157,7 +242,7 @@ __attribute__((used)) static void start_tick(void)
 __attribute__((naked)) void SVC_Handler(void)
 {
     __asm__ volatile(
-        "bl    start_tick         \n" /* LR is lost, but is set again below */
+        "bl    prepare_first_task \n" /* LR is lost, but is set again below */
         "ldr   r1, =current_task  \n"
         "ldr   r1, [r1]           \n"
         "ldr   r0, [r1]           \n" /* r0 = current_task->sp */
@@ -282,9 +367,13 @@ bool task_delay_until(uint32_t *last_wake, uint32_t period)
 
 __attribute__((used)) static void pick_next_task(void)
 {
+    check_stack(current_task);
+
     uint32_t state = critical_enter();
     current_task = sched_next();
     critical_exit(state);
+
+    move_guard();
 }
 
 /* The CPU has already saved R0-R3, R12, LR, PC and xPSR on the task's stack.

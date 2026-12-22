@@ -8,6 +8,9 @@ void test_start(void);
 __attribute__((noreturn)) void test_pass(void);
 __attribute__((noreturn)) void test_fail(const char *what);
 
+/* A test can define this to look around after a fault, before QEMU exits. */
+void test_after_fault(void);
+
 #define TEST_STR2(x) #x
 #define TEST_STR(x)  TEST_STR2(x)
 

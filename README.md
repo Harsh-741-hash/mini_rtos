@@ -2,7 +2,7 @@
 
 A small preemptive RTOS kernel for the ARM Cortex-M3, written in C with a little assembly. It targets the `mps2-an385` board emulated by QEMU, so no hardware is needed to run it.
 
-**Status:** early. Tasks have fixed priorities, can sleep, and are preempted by a 1 kHz tick. Semaphores and message queues work between tasks and from interrupts, and mutexes have priority inheritance. Stack overflows are not detected yet.
+**Status:** early. Tasks have fixed priorities, can sleep, and are preempted by a 1 kHz tick. Semaphores and message queues work between tasks and from interrupts, and mutexes have priority inheritance. Most stack overflows are stopped by the memory protection unit, and others are found at the next task switch.
 
 ## Build and run
 
@@ -13,10 +13,6 @@ make test   # run every test in QEMU
 ```
 
 The scheduler logic is also tested on the PC, against a simpler model and with memory checks on. Each test in QEMU is a separate program. Some of them fail, hang or crash on purpose, to prove that the test runner notices.
-
-## Planned
-
-- Stack overflow detection
 
 ## Tools
 

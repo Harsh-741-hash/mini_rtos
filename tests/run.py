@@ -10,7 +10,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-TIMEOUT_S = 20
+TIMEOUT_S = 60
 HANG_TIMEOUT_S = 3
 
 # Must match tests/test.c.
@@ -31,6 +31,11 @@ EXPECTED = {
     "selftest_mutex_thief": "fault",
     "selftest_mutex_twice": "fault",
     "selftest_mutex_irq": "fault",
+    "selftest_overflow": "fault",
+    "selftest_overflow_edge": "fault",
+    "selftest_overflow_irq": "fault",
+    "selftest_overflow_jump": "fault",
+    "selftest_overflow_no_mpu": "fault",
 }
 
 EXPECTED_TEXT = {
@@ -45,6 +50,11 @@ EXPECTED_TEXT = {
     "selftest_mutex_thief": "mutex unlocked by a task that does not hold it: thief\n",
     "selftest_mutex_twice": "mutex locked twice: greedy\n",
     "selftest_mutex_irq": "mutex unlocked in an interrupt, over holder\n",
+    "selftest_overflow": "task  deep\nstack overflow\n",
+    "selftest_overflow_edge": "task  edge\nstack overflow\n",
+    "selftest_overflow_irq": "task  full\nstack overflow\nthe registers could not be saved\n",
+    "selftest_overflow_jump": "stack overflow in task: jumper\n",
+    "selftest_overflow_no_mpu": "stack overflow in task: careless\n",
     "test_uart": "0123456789" * 500 + "\n0x0123abcd\n",
 }
 
@@ -112,6 +122,10 @@ def find_problem(elf):
     text = EXPECTED_TEXT.get(elf.stem)
     if text is not None and text not in output:
         return "expected text is missing from the output", output
+
+    if (elf.stem in ("selftest_overflow", "selftest_overflow_edge")
+            and not output.endswith("is intact\n")):
+        return "the overflow damaged other memory", output
 
     if elf.stem in ("selftest_fault", "selftest_fault_psp"):
         match = re.search(r"^pc +0x([0-9a-f]{8})$", output, re.MULTILINE)

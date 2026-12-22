@@ -4,6 +4,7 @@
    arrive here as a HardFault. CFSR still says which one it was. */
 
 #include "fault.h"
+#include "kernel.h"
 #include "uart.h"
 
 #include <stdint.h>
@@ -13,7 +14,9 @@
 #define SCB_MMFAR (*(volatile uint32_t *)0xE000ED34u)
 #define SCB_BFAR (*(volatile uint32_t *)0xE000ED38u)
 
+#define CFSR_MSTKERR   (1u << 4)  /* the MPU refused to save the registers */
 #define CFSR_MMARVALID (1u << 7)
+#define CFSR_STKERR    (1u << 12) /* there was no memory to save them in */
 #define CFSR_BFARVALID (1u << 15)
 
 /* Pushed by the CPU itself on every exception, in this order. */
@@ -47,13 +50,25 @@ static void fault_report(uint32_t sp)
     uart_init(); /* the fault may have come before main set it up */
     uart_puts("\n*** FAULT ***\n");
 
-    if (frame_is_readable(sp)) {
+    if (current_task != NULL) {
+        uart_puts("task  ");
+        uart_puts(current_task->name);
+        uart_puts("\n");
+    }
+    if (((cfsr & CFSR_MMARVALID) && task_is_stack_overflow(SCB_MMFAR))
+        || ((cfsr & CFSR_MSTKERR) && task_is_stack_overflow(sp))) {
+        uart_puts("stack overflow\n");
+    }
+
+    if (!frame_is_readable(sp)) {
+        print_reg("bad stack pointer: ", sp);
+    } else if (cfsr & (CFSR_MSTKERR | CFSR_STKERR)) {
+        uart_puts("the registers could not be saved\n");
+    } else {
         const exception_frame_t *frame = (const exception_frame_t *)sp;
         print_reg("pc    ", frame->pc);
         print_reg("lr    ", frame->lr);
         print_reg("xpsr  ", frame->xpsr);
-    } else {
-        print_reg("bad stack pointer: ", sp);
     }
 
     print_reg("cfsr  ", cfsr);

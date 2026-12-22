@@ -161,14 +161,15 @@ void kernel_start(void)
     add_task(&idle_task, "idle", idle, NULL, 0, idle_stack, TASK_MIN_STACK_WORDS);
     started = true;
 
-    /* As soon as current_task is set, an interrupt can ask for a switch. Hold
-       back PendSV until that task is really running; SVC_Handler undoes this. */
-    __asm__ volatile("msr basepri, %0\n isb" : : "r"(LOWEST_PRIORITY));
-    current_task = sched_next();
-
     /* A switch must wait until every other interrupt handler is done, and the
        tick must not hold up handlers that matter more. */
     SCB_SHPR3 |= SHPR3_PENDSV_LOWEST | SHPR3_SYSTICK_LOWEST;
+
+    /* As soon as current_task is set, an interrupt can ask for a switch. Hold
+       back PendSV until that task is really running; SVC_Handler undoes this.
+       It only works once PendSV has the lowest priority. */
+    __asm__ volatile("msr basepri, %0\n isb" : : "r"(LOWEST_PRIORITY));
+    current_task = sched_next();
 
     start_first_task();
 }

@@ -66,21 +66,33 @@ EXPECTED_TEXT = {
 ICOUNT = {
     "test_critical", "test_delay", "test_inherit", "test_interrupt",
     "test_inversion", "test_priority", "test_queue_timeout", "test_race",
-    "test_semaphore", "test_switch", "test_tick", "test_wrap",
+    "test_semaphore", "test_start_storm", "test_switch", "test_tick",
+    "test_wrap",
 }
+
+# Tests that run several times, with a different number in TEST_PARAMETER.
+PARAMETERS = {
+    "test_start_storm": range(4, 50),  # timer counts between interrupts
+}
+PARAMETER_ADDRESS = 0x20300000
 
 # Typed into the UART while the test runs.
 INPUT = {"test_uart_rx": b"0123456789" * 101}
 
 
-def run(elf):
-    """Return (result, output) for one test program."""
+def run(elf, parameter=None):
+    """Return (result, output) for one run of a test program."""
     hang_expected = EXPECTED.get(elf.stem) == "hang"
     command = [
         "qemu-system-arm", "-M", "mps2-an385",
         "-display", "none", "-monitor", "none", "-serial", "stdio",
         "-semihosting", "-kernel", str(elf),
     ]
+    if parameter is not None:
+        command += [
+            "-device",
+            f"loader,addr={PARAMETER_ADDRESS:#x},data={parameter},data-len=4",
+        ]
     if elf.stem in ICOUNT:
         command += ["-icount", "shift=5,sleep=off"]
     try:
@@ -107,9 +119,9 @@ def symbol_address(elf, name):
     return int(match.group(1), 16) if match else None
 
 
-def find_problem(elf):
+def find_problem(elf, parameter=None):
     """Return (problem, output); problem is None if the test did as expected."""
-    result, output = run(elf)
+    result, output = run(elf, parameter)
 
     expected = EXPECTED.get(elf.stem, "pass")
     if result != expected:
@@ -137,6 +149,17 @@ def find_problem(elf):
     return None, output
 
 
+def check(elf):
+    """Run a test as often as it asks for, and stop at the first problem."""
+    for parameter in PARAMETERS.get(elf.stem, [None]):
+        problem, output = find_problem(elf, parameter)
+        if problem is not None:
+            if parameter is not None:
+                problem = f"with {parameter}: {problem}"
+            return problem, output
+    return None, ""
+
+
 def main():
     elfs = [Path(arg) for arg in sys.argv[1:]]
     if not elfs:
@@ -144,7 +167,7 @@ def main():
 
     failures = 0
     with ThreadPoolExecutor(max_workers=4) as pool:
-        for elf, (problem, output) in zip(elfs, pool.map(find_problem, elfs)):
+        for elf, (problem, output) in zip(elfs, pool.map(check, elfs)):
             if problem is None:
                 print(f"ok    {elf.stem}")
             else:

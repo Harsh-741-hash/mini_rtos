@@ -73,10 +73,10 @@ EXPECTED_TEXT = {
     "selftest_overflow_jump": "stack overflow in task: jumper\n",
     "selftest_overflow_no_mpu": "stack overflow in task: careless\n",
     "selftest_uart_panic": (
-        "0123456789" * 8000 + "last words\n\n*** PANIC ***\n"
+        "0123456789" * 6564 + "last words\n\n*** PANIC ***\n"
         "mutex unlocked by a task that does not hold it: hasty\n"
     ),
-    "test_uart_tx": "\n" + "-" * 1000 + "+" * 1000 + "\nPASS\n",
+    "test_uart_tx_irq": "0123456789" * 8100 + "\nPASS\n",
     "test_uart": "0123456789" * 500 + "\n0x0123abcd\n0 1090 4294967295\n",
 }
 
@@ -89,7 +89,7 @@ ICOUNT = {
     "test_critical", "test_delay", "test_inherit", "test_interrupt",
     "test_inversion", "test_priority", "test_queue_timeout", "test_race",
     "test_semaphore", "test_start_storm", "test_stress", "test_switch",
-    "test_tick", "test_wrap",
+    "test_tick", "test_trace", "test_wrap",
 }
 
 # Tests that run several times, with a different number in TEST_PARAMETER.
@@ -105,7 +105,7 @@ INPUT = {"test_uart_rx": b"0123456789" * 101}
 
 # Read nothing from these for a second, so that QEMU's output gets stuck and the
 # emulated UART is busy, as a real one would be.
-SLOW_READER = {"test_uart_tx", "selftest_uart_panic"}
+SLOW_READER = {"test_uart_tx", "test_uart_tx_irq", "selftest_uart_panic"}
 
 
 def run(elf, parameter=None):
@@ -171,6 +171,12 @@ def find_problem(elf, parameter=None):
     if (elf.stem in ("selftest_overflow", "selftest_overflow_edge")
             and not output.endswith("is intact\n")):
         return "the overflow damaged other memory", output
+
+    if elf.stem == "test_trace":
+        lines = output.split("\n")
+        marks = [line.split("\t")[1:] for line in lines if "\t" in line]
+        if marks != [["urgent"]] + [["urgent", "again"]] * 7 or "trace end, 13 lost" not in lines:
+            return "the printed trace is wrong", output
 
     if elf.stem == "test_uart_tx":
         printed = output.split("\n")[0]

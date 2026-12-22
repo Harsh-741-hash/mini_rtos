@@ -14,7 +14,8 @@ void uart_putc(char c);
 /* From now on, characters go into a buffer that an interrupt empties, so the
    task can go on. If the buffer is full, a task sleeps until there is room.
    Interrupt handlers and critical sections cannot sleep, so they wait for the
-   hardware instead. uart_init() switches this off again. */
+   hardware instead. After an error the kernel calls uart_init() again, which
+   sends what is left and switches this off. */
 void uart_send_by_interrupt(void);
 
 /* Waits until the hardware has taken every character. */

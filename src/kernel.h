@@ -14,6 +14,13 @@ void task_request_switch(void);
 /* True if this address is where the current task's stack overflows to. */
 bool task_is_stack_overflow(uint32_t address);
 
+/* Microseconds since the start, for the trace. Wraps after about 71 minutes.
+   Call with interrupts off. */
+uint32_t task_time_us(void);
+
+/* Tells the trace that current_task has changed. */
+void trace_switch(void);
+
 /* True inside any interrupt or exception handler. */
 bool task_in_interrupt(void);
 

@@ -28,3 +28,5 @@ jobs:
         run: make analyze
       - name: Test
         run: make test
+      - name: Draw the timeline
+        run: make timeline

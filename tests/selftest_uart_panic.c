@@ -1,5 +1,8 @@
 /* The kernel stops while there are still characters in the send buffer. They must
-   come out before the error message. run.py reads slowly, so the buffer fills. */
+   come out before the error message.
+
+   run.py reads nothing for a second. This is enough to fill the pipe to it, which
+   holds 65,536 characters on Linux, but not the send buffer as well. */
 
 #include "critical.h"
 #include "mutex.h"
@@ -16,7 +19,7 @@ static mutex_t mutex;
 static void run(void *arg)
 {
     (void)arg;
-    for (int i = 0; i < 80000; i++) {
+    for (int i = 0; i < 65640; i++) {
         uart_putc((char)('0' + i % 10));
     }
     uart_puts("last words\n");

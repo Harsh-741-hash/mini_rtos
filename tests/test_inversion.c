@@ -3,12 +3,15 @@
 
    Round 0 uses a semaphore as the lock. It has no owner, so nobody can tell
    that "low" is holding up "high", and "medium" delays them both.
-   Round 1 uses a mutex. "low" inherits the high priority and gets it done. */
+   Round 1 uses a mutex. "low" inherits the high priority and gets it done.
+
+   make timeline draws both rounds from the trace at the end. */
 
 #include "mutex.h"
 #include "semaphore.h"
 #include "task.h"
 #include "test.h"
+#include "trace.h"
 #include "uart.h"
 
 #define STACK_WORDS   128
@@ -22,6 +25,7 @@ static uint32_t high_stack[STACK_WORDS];
 static semaphore_t semaphore;
 static mutex_t mutex;
 static volatile uint32_t medium_done[2]; /* tick */
+static trace_entry_t trace[64];
 
 static void lock(uint32_t round)
 {
@@ -53,10 +57,12 @@ static void run_low(void *arg)
     for (uint32_t round = 0; round < 2; round++) {
         sleep_until_round(round, 0);
         lock(round);
+        trace_mark("gets the lock");
         for (volatile uint32_t work = 0; work < 40000; work++) {
             /* a fixed amount of work, some ticks long, however often this
                task is interrupted */
         }
+        trace_mark("gives it back");
         unlock(round);
     }
     for (;;) {
@@ -72,7 +78,9 @@ static void run_high(void *arg)
     for (uint32_t round = 0; round < 2; round++) {
         sleep_until_round(round, 2);
         uint32_t start = tick_count();
+        trace_mark("wants it");
         lock(round);
+        trace_mark("gets it");
         waited[round] = tick_count() - start;
         if (round == 0) {
             CHECK(medium_done[0] != 0); /* overtaken by a less urgent task */
@@ -93,6 +101,7 @@ static void run_high(void *arg)
     task_delay(ROUND_TICKS); /* "medium" must still get its turn in the end */
     CHECK(medium_done[1] != 0);
     CHECK(low.priority == 1);
+    trace_print();
     test_pass();
 }
 
@@ -114,6 +123,7 @@ static void run_medium(void *arg)
 int main(void)
 {
     test_start();
+    trace_start(trace, 64);
     semaphore_init(&semaphore, 1, 1);
     mutex_init(&mutex);
     task_create(&low, "low", run_low, 0, 1, low_stack, STACK_WORDS);

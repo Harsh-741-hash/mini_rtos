@@ -1,5 +1,5 @@
 /* Eight tasks and an interrupt use everything at random for a while: delays,
-   mutexes inside each other, queues and semaphores with short timeouts. At the
+   mutexes inside each other, queues, semaphores and events with short timeouts. At the
    end nothing may be missing. run.py passes in the seed, which decides the
    priorities, the order of events and when the interrupts come.
 
@@ -8,6 +8,7 @@
    may not go the same way twice. */
 
 #include "critical.h"
+#include "events.h"
 #include "mutex.h"
 #include "queue.h"
 #include "semaphore.h"
@@ -47,6 +48,7 @@ static volatile uint32_t protected_count[MUTEXES];
 static queue_t queues[QUEUES];
 static item_t queue_buffers[QUEUES][4];
 static semaphore_t semaphores[SEMAPHORES];
+static events_t events;
 static semaphore_t finished;
 
 /* Each actor only writes to its own row, so these need no protection. */
@@ -174,19 +176,44 @@ static void take(uint32_t me, uint32_t timeout)
     }
 }
 
+static void set_events(uint32_t me)
+{
+    events_set(&events, 1 + next_random(me, 15));
+    record(me, 9);
+}
+
+/* Nobody counts flags, but what comes back must fit what was asked for. */
+static void wait_events(uint32_t me, uint32_t timeout)
+{
+    uint32_t wanted = 1 + next_random(me, 15);
+    uint32_t options = next_random(me, 4); /* any or all, clear or keep */
+    uint32_t found = events_wait(&events, wanted, options, timeout);
+
+    CHECK((found & ~wanted) == 0);
+    CHECK((options & EVENTS_ALL) == 0 || found == 0 || found == wanted);
+    if (found == 0) {
+        actors[me].timeouts++;
+    } else if (next_random(me, 2) == 0) {
+        events_clear(&events, found); /* or soon all of them would be set */
+    }
+    record(me, found != 0 ? 10 : 11);
+}
+
 static void run_worker(void *arg)
 {
     uint32_t me = (uint32_t)arg;
 
     while (tick_count() < END_TICK) {
         uint32_t timeout = next_random(me, 4); /* 0 is NO_WAIT */
-        switch (next_random(me, 7)) {
+        switch (next_random(me, 9)) {
         case 0:  use_mutex(me, next_random(me, MUTEXES)); break;
         case 1:  use_mutex(me, 0); break;
         case 2:  send(me, timeout); break;
         case 3:  receive(me, timeout); break;
         case 4:  give(me); break;
         case 5:  take(me, timeout); break;
+        case 6:  set_events(me); break;
+        case 7:  wait_events(me, timeout); break;
         default: pause_a_little(me); break;
         }
     }
@@ -202,10 +229,11 @@ void TIMER0_Handler(void)
     const uint32_t me = WORKERS;
 
     TIMER0_INTCLEAR = 1;
-    switch (next_random(me, 4)) {
+    switch (next_random(me, 5)) {
     case 0:  send(me, NO_WAIT); break;
     case 1:  receive(me, NO_WAIT); break;
     case 2:  give(me); break;
+    case 3:  set_events(me); break;
     default: take(me, NO_WAIT); break;
     }
     TIMER0_VALUE = 500 + next_random(me, 50000); /* 20 us to 2 ms */
@@ -289,6 +317,7 @@ int main(void)
     for (int i = 0; i < SEMAPHORES; i++) {
         semaphore_init(&semaphores[i], 0, 3);
     }
+    events_init(&events);
     semaphore_init(&finished, 0, WORKERS);
 
     for (uint32_t i = 0; i < WORKERS; i++) {

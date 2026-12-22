@@ -2,7 +2,6 @@
    read anything for a while. They must sleep during that time, so that a less
    urgent task gets the CPU, and not a single character may be lost. */
 
-#include "critical.h"
 #include "semaphore.h"
 #include "task.h"
 #include "test.h"
@@ -10,9 +9,6 @@
 
 #define STACK_WORDS  128
 #define PER_TASK     60000 /* the pipe holds 65,536 */
-#define NVIC_ISER0   (*(volatile uint32_t *)0xE000E100u)
-#define NVIC_ISPR0   (*(volatile uint32_t *)0xE000E200u)
-#define UART1_TX_BIT (1u << 3)
 
 static task_t letters, digits, background, checker;
 static uint32_t letters_stack[STACK_WORDS], digits_stack[STACK_WORDS];
@@ -43,29 +39,11 @@ static void run_background(void *arg)
     }
 }
 
-/* More than the buffer holds, from code that cannot sleep. */
-void UART1_TX_Handler(void)
-{
-    for (int i = 0; i < 1000; i++) {
-        uart_putc('+');
-    }
-}
-
 static void run_checker(void *arg)
 {
     (void)arg;
     CHECK(semaphore_take(&finished, WAIT_FOREVER));
     CHECK(semaphore_take(&finished, WAIT_FOREVER));
-
-    uart_puts("\n");
-    uint32_t state = critical_enter();
-    for (int i = 0; i < 1000; i++) {
-        uart_putc('-');
-    }
-    critical_exit(state);
-    NVIC_ISER0 = UART1_TX_BIT;
-    NVIC_ISPR0 = UART1_TX_BIT;
-    __asm__ volatile("dsb\n isb");
     uart_puts("\n");
     test_pass();
 }

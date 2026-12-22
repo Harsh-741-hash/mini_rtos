@@ -24,6 +24,7 @@
 #define MPU_RASR        (*(volatile uint32_t *)0xE000EDA0u)
 
 #define ICSR_PENDSVSET  (1u << 28)
+#define ICSR_PENDSTSET  (1u << 26) /* a tick has come but was not handled yet */
 /* A chip may have fewer than 8 priority bits; it then ignores the low ones. */
 #define LOWEST_PRIORITY      0xFFu
 #define SHPR3_PENDSV_LOWEST  (LOWEST_PRIORITY << 16)
@@ -43,6 +44,8 @@
 #define MPU_RASR_NO_EXECUTE (1u << 28)
 
 #define XPSR_THUMB      (1u << 24)
+
+#define CYCLES_PER_TICK (CPU_CLOCK_HZ / TICK_HZ)
 
 /* The smallest region an MPU can protect; it must also be aligned to this. */
 #define GUARD_BYTES     32u
@@ -64,7 +67,7 @@ static task_t *all_tasks;
 /* Not static, so that a test can start it just below the wrap. */
 volatile uint32_t kernel_ticks;
 
-_Static_assert(CPU_CLOCK_HZ / TICK_HZ - 1 <= 0xFFFFFFu, "SysTick has 24 bits");
+_Static_assert(CYCLES_PER_TICK - 1 <= 0xFFFFFFu, "SysTick has 24 bits");
 
 /* Tasks start with this as their return address. */
 static void task_returned(void)
@@ -241,9 +244,11 @@ __attribute__((used)) static void prepare_first_task(void)
 {
     start_guard();
 
-    SYST_RVR = CPU_CLOCK_HZ / TICK_HZ - 1; /* it counts down to 0 inclusive */
+    SYST_RVR = CYCLES_PER_TICK - 1; /* it counts down to 0 inclusive */
     SYST_CVR = 0;
     SYST_CSR = SYST_CSR_CPU_CLOCK | SYST_CSR_TICKINT | SYST_CSR_ENABLE;
+
+    trace_switch();
 }
 
 /* Only an exception return can load a whole task state at once, so the first
@@ -285,6 +290,19 @@ void SysTick_Handler(void)
 uint32_t tick_count(void)
 {
     return kernel_ticks;
+}
+
+uint32_t task_time_us(void)
+{
+    uint32_t ticks = kernel_ticks;
+    uint32_t left = SYST_CVR;
+
+    if (SCB_ICSR & ICSR_PENDSTSET) {
+        ticks++; /* the counter has already started again, so read it again */
+        left = SYST_CVR;
+    }
+    uint32_t cycles = CYCLES_PER_TICK - 1 - left;
+    return ticks * (1000000u / TICK_HZ) + cycles / (CPU_CLOCK_HZ / 1000000u);
 }
 
 void task_yield(void)
@@ -392,7 +410,11 @@ __attribute__((used)) static void pick_next_task(void)
     check_stack(current_task);
 
     uint32_t state = critical_enter();
+    const task_t *previous = current_task;
     current_task = sched_next();
+    if (current_task != previous) {
+        trace_switch();
+    }
     critical_exit(state);
 
     move_guard();

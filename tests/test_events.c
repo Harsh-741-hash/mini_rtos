@@ -26,7 +26,7 @@ static void run_first(void *arg)
     (void)arg;
     CHECK(events_wait(&events, 0x03, EVENTS_ALL | EVENTS_CLEAR, WAIT_FOREVER) == 0x03);
     first_step = 1;
-    CHECK(events_wait(&events, 0x0C, EVENTS_ANY, WAIT_FOREVER) == 0x04);
+    CHECK(events_wait(&events, 0x0C, EVENTS_ANY | EVENTS_CLEAR, WAIT_FOREVER) == 0x04);
     first_step = 2;
 
     uint32_t start = tick_count();
@@ -43,7 +43,7 @@ static void run_first(void *arg)
 static void run_second(void *arg)
 {
     (void)arg;
-    CHECK(events_wait(&events, 0x04, EVENTS_ANY | EVENTS_CLEAR, WAIT_FOREVER) == 0x04);
+    CHECK(events_wait(&events, 0x04, EVENTS_ANY, WAIT_FOREVER) == 0x04);
     second_step = 1;
     for (;;) {
         task_delay(1000);
@@ -61,7 +61,7 @@ static void run_setter(void *arg)
     CHECK(first_step == 1);
     CHECK(events_wait(&events, 0x03, EVENTS_ANY, NO_WAIT) == 0);
 
-    /* One flag wakes both tasks, although one of them clears it. */
+    /* One flag wakes both tasks, although the first of them clears it. */
     CHECK(second_step == 0);
     events_set(&events, 0x04);
     CHECK(first_step == 2 && second_step == 1);

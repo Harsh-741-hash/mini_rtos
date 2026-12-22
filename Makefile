@@ -68,9 +68,19 @@ analyze-%: src/%.c
 	$(CC) $(CFLAGS) -O2 -fanalyzer -Wshadow -Wconversion -Wundef \
 		-Wstrict-prototypes -Wcast-align=strict -c $< -o /dev/null
 
+# Shows priority inversion and how the mutex avoids it, from a real run.
+timeline: $(BUILD)/tests/test_inversion.elf
+	$(QEMU) -M mps2-an385 -display none -monitor none -serial stdio \
+		-semihosting -icount shift=5,sleep=off -kernel $< < /dev/null \
+		> $(BUILD)/trace.txt
+	python3 tools/timeline.py $(BUILD)/timeline.svg \
+		--panel "With a semaphore as the lock" 198 262 \
+		--panel "With a mutex, which passes on the priority" 398 462 \
+		< $(BUILD)/trace.txt
+
 clean:
 	rm -rf $(BUILD)
 
 -include $(OBJS:.o=.d) $(TEST_OBJS:.o=.d)
 
-.PHONY: all run test analyze clean
+.PHONY: all run test analyze timeline clean

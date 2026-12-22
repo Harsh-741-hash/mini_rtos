@@ -35,6 +35,7 @@ EXPECTED = {
     "selftest_wait_early": "fault",
     "selftest_task_twice": "fault",
     "selftest_deadlock": "fault",
+    "selftest_uart_panic": "fault",
     "selftest_mutex_thief": "fault",
     "selftest_mutex_twice": "fault",
     "selftest_mutex_irq": "fault",
@@ -71,6 +72,11 @@ EXPECTED_TEXT = {
     "selftest_overflow_irq": "task  full\nstack overflow\nthe registers could not be saved\n",
     "selftest_overflow_jump": "stack overflow in task: jumper\n",
     "selftest_overflow_no_mpu": "stack overflow in task: careless\n",
+    "selftest_uart_panic": (
+        "0123456789" * 8000 + "last words\n\n*** PANIC ***\n"
+        "mutex unlocked by a task that does not hold it: hasty\n"
+    ),
+    "test_uart_tx": "\n" + "-" * 1000 + "+" * 1000 + "\nPASS\n",
     "test_uart": "0123456789" * 500 + "\n0x0123abcd\n0 1090 4294967295\n",
 }
 
@@ -97,6 +103,11 @@ PARAMETER_ADDRESS = 0x20300000
 INPUT = {"test_uart_rx": b"0123456789" * 101}
 
 
+# Read nothing from these for a second, so that QEMU's output gets stuck and the
+# emulated UART is busy, as a real one would be.
+SLOW_READER = {"test_uart_tx", "selftest_uart_panic"}
+
+
 def run(elf, parameter=None):
     """Return (result, output) for one run of a test program."""
     hang_expected = EXPECTED.get(elf.stem) == "hang"
@@ -113,18 +124,23 @@ def run(elf, parameter=None):
     if elf.stem in ICOUNT:
         command += ["-icount", "shift=5,sleep=off"]
     try:
-        done = subprocess.run(
+        qemu = subprocess.Popen(
             command,
-            input=INPUT.get(elf.stem, b""),
+            stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
+        )
+        if elf.stem in SLOW_READER:
+            time.sleep(1)
+        raw, _ = qemu.communicate(
+            INPUT.get(elf.stem, b""),
             timeout=HANG_TIMEOUT_S if hang_expected else TIMEOUT_S,
         )
-        result = RESULTS.get(done.returncode, f"exit code {done.returncode}")
-        raw = done.stdout
-    except subprocess.TimeoutExpired as stopped:
+        result = RESULTS.get(qemu.returncode, f"exit code {qemu.returncode}")
+    except subprocess.TimeoutExpired:
+        qemu.kill()
+        raw, _ = qemu.communicate()
         result = "hang"
-        raw = stopped.stdout or b""
     return result, raw.decode("ascii", "replace").replace("\r\n", "\n")
 
 
@@ -155,6 +171,13 @@ def find_problem(elf, parameter=None):
     if (elf.stem in ("selftest_overflow", "selftest_overflow_edge")
             and not output.endswith("is intact\n")):
         return "the overflow damaged other memory", output
+
+    if elf.stem == "test_uart_tx":
+        printed = output.split("\n")[0]
+        letters = "".join(c for c in printed if c.isalpha())
+        digits = "".join(c for c in printed if c.isdigit())
+        if letters != "abcdefghij" * 6000 or digits != "0123456789" * 6000:
+            return "characters were lost or in the wrong order", output
 
     if elf.stem in ("selftest_fault", "selftest_fault_psp"):
         match = re.search(r"^pc +0x([0-9a-f]{8})$", output, re.MULTILINE)

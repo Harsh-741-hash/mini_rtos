@@ -197,6 +197,7 @@ int main(void)
     queue_init(&readings, readings_buffer, sizeof(uint32_t), 8);
     queue_init(&typed, typed_buffer, sizeof(char), sizeof(typed_buffer));
     uart_receive_into(&typed);
+    uart_send_by_interrupt();
 
     task_create(&tasks[SENSOR], "sensor", run_sensor, 0, 4, stacks[SENSOR], STACK_WORDS);
     task_create(&tasks[COLLECTOR], "collector", run_collector, 0, 3, stacks[COLLECTOR], STACK_WORDS);

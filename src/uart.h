@@ -5,10 +5,20 @@
 
 #include <stdint.h>
 
-/* UART0. Sending waits until the hardware can take each character. */
+/* UART0. At first, sending keeps the CPU busy until the hardware can take each
+   character. That always works, so the kernel's error messages use it too. */
 
 void uart_init(void);
 void uart_putc(char c);
+
+/* From now on, characters go into a buffer that an interrupt empties, so the
+   task can go on. If the buffer is full, a task sleeps until there is room.
+   Interrupt handlers and critical sections cannot sleep, so they wait for the
+   hardware instead. uart_init() switches this off again. */
+void uart_send_by_interrupt(void);
+
+/* Waits until the hardware has taken every character. */
+void uart_flush(void);
 
 /* Sends "\n" as "\r\n" so lines start at the left edge of a terminal. */
 void uart_puts(const char *s);

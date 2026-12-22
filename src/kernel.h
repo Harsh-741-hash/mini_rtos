@@ -17,6 +17,9 @@ bool task_is_stack_overflow(uint32_t address);
 /* True inside any interrupt or exception handler. */
 bool task_in_interrupt(void);
 
+/* True if the caller can be put to sleep. */
+bool task_can_sleep(uint32_t state);
+
 /* Stops the kernel if the caller cannot be put to sleep. The state is from the
    critical_enter() that the caller has just done. */
 void task_check_can_sleep(uint32_t state);

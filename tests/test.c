@@ -18,6 +18,7 @@
    with no debugger attached this would fault, so only the tests use it. */
 __attribute__((noreturn)) static void qemu_exit(uint32_t code)
 {
+    uart_flush();
     uint32_t args[2] = {STOPPED_APPLICATION_EXIT, code};
     register int r0 __asm__("r0") = SYS_EXIT_EXTENDED;
     register void *r1 __asm__("r1") = args;

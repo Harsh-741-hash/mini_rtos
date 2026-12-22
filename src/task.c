@@ -304,6 +304,11 @@ bool task_in_interrupt(void)
     return exception != 0;
 }
 
+bool task_can_sleep(uint32_t state)
+{
+    return current_task != NULL && !task_in_interrupt() && state == 0;
+}
+
 void task_check_can_sleep(uint32_t state)
 {
     if (current_task == NULL) {

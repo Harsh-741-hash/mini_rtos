@@ -21,10 +21,15 @@ bool task_in_interrupt(void);
    critical_enter() that the caller has just done. */
 void task_check_can_sleep(uint32_t state);
 
+/* The same for a call with a timeout, unless that is NO_WAIT. Calls check this
+   first, even if they then do not have to wait. Otherwise a mistake would only
+   show up on the day that they do. */
+void task_check_can_wait(uint32_t timeout, uint32_t state);
+
 /* Puts the current task to sleep until another one wakes it through the same
    list, or the timeout runs out. Call it inside a critical section with the
    state from critical_enter(); it leaves the critical section.
-   Returns false if the timeout ran out. */
+   Returns false if the timeout ran out. Use task_check_can_wait() before. */
 bool task_wait(list_node_t *waiters, uint32_t timeout, uint32_t state);
 
 /* Wakes the most urgent waiting task, or among equals the one that has waited

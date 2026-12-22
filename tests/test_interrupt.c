@@ -10,15 +10,15 @@
 
 #define NVIC_ISER0     (*(volatile uint32_t *)0xE000E100u)
 #define NVIC_ISPR0     (*(volatile uint32_t *)0xE000E200u)
-#define NVIC_IPR1      (*(volatile uint8_t *)0xE000E401u) /* of interrupt 1 */
-#define UART0_TX_BIT   (1u << 1)
+#define NVIC_IPR3      (*(volatile uint8_t *)0xE000E403u) /* of interrupt 3 */
+#define UART1_TX_BIT   (1u << 3)
 #define LOW_PRIORITY   0x80u /* lower than the default 0, above the kernel's */
 
 static task_t checker, other;
 static uint32_t checker_stack[STACK_WORDS], other_stack[STACK_WORDS];
 static volatile uint32_t other_runs, handler_runs;
 
-void UART0_TX_Handler(void)
+void UART1_TX_Handler(void)
 {
     uint32_t runs_before = other_runs;
     uint32_t ticks_before = tick_count();
@@ -38,15 +38,15 @@ void UART0_TX_Handler(void)
 
 static void trigger_handler(void)
 {
-    NVIC_ISPR0 = UART0_TX_BIT;
+    NVIC_ISPR0 = UART1_TX_BIT;
     __asm__ volatile("dsb\n isb");
 }
 
 static void run_checker(void *arg)
 {
     (void)arg;
-    NVIC_IPR1 = LOW_PRIORITY;
-    NVIC_ISER0 = UART0_TX_BIT;
+    NVIC_IPR3 = LOW_PRIORITY;
+    NVIC_ISER0 = UART1_TX_BIT;
 
     /* Start straight after a tick, so that the next one is not due yet. */
     uint32_t ticks_before = tick_count();

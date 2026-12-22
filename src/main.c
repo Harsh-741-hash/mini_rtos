@@ -30,7 +30,8 @@ static semaphore_t report_wanted;
 
 static mutex_t statistics_lock;
 static struct {
-    uint32_t count, smallest, largest, sum;
+    uint32_t count, smallest, largest;
+    uint64_t sum; /* 32 bits would be full after 11 days */
 } statistics;
 
 static void run_sensor(void *arg)
@@ -81,7 +82,8 @@ static void run_reporter(void *arg)
 
         /* Copy first, so that the lock is not held during the slow printing. */
         mutex_lock(&statistics_lock);
-        uint32_t count = statistics.count, sum = statistics.sum;
+        uint32_t count = statistics.count;
+        uint64_t sum = statistics.sum;
         uint32_t smallest = statistics.smallest, largest = statistics.largest;
         mutex_unlock(&statistics_lock);
 
@@ -90,7 +92,7 @@ static void run_reporter(void *arg)
         if (count > 0) {
             print_number(", smallest ", smallest);
             print_number(", largest ", largest);
-            print_number(", average ", sum / count);
+            print_number(", average ", (uint32_t)(sum / count));
         }
         uart_puts("\n");
         mutex_unlock(&output);

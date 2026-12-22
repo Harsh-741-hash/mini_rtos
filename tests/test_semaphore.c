@@ -6,7 +6,7 @@
 #define WAITERS      4
 #define NVIC_ISER0   (*(volatile uint32_t *)0xE000E100u)
 #define NVIC_ISPR0   (*(volatile uint32_t *)0xE000E200u)
-#define UART0_TX_BIT (1u << 1)
+#define UART1_TX_BIT (1u << 3)
 
 static task_t main_task, waiter_tasks[WAITERS];
 static uint32_t main_stack[STACK_WORDS], waiter_stacks[WAITERS][STACK_WORDS];
@@ -20,7 +20,7 @@ static semaphore_t counter, event;
 static volatile uint32_t woken[WAITERS];
 static volatile uint32_t woken_count;
 
-void UART0_TX_Handler(void)
+void UART1_TX_Handler(void)
 {
     CHECK(semaphore_give(&event));
 }
@@ -68,8 +68,8 @@ static void run_main(void *arg)
         if (i < WAITERS - 1) {
             CHECK(semaphore_give(&event));
         } else {
-            NVIC_ISER0 = UART0_TX_BIT;
-            NVIC_ISPR0 = UART0_TX_BIT;
+            NVIC_ISER0 = UART1_TX_BIT;
+            NVIC_ISPR0 = UART1_TX_BIT;
             __asm__ volatile("dsb\n isb");
         }
         CHECK(woken_count == i + 1);

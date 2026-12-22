@@ -59,6 +59,7 @@ task_t *volatile current_task;
 
 static bool started;
 static bool sched_initialised;
+static task_t *all_tasks;
 
 /* Not static, so that a test can start it just below the wrap. */
 volatile uint32_t kernel_ticks;
@@ -81,6 +82,13 @@ static void add_task(task_t *task, const char *name, void (*entry)(void *),
     if (stack_words < TASK_MIN_STACK_WORDS) {
         kernel_panic("stack too small: ", name);
     }
+    for (const task_t *other = all_tasks; other != NULL; other = other->next_task) {
+        if (other == task || other->stack == stack) {
+            kernel_panic("task or stack used twice: ", name);
+        }
+    }
+    task->next_task = all_tasks;
+    all_tasks = task;
 
     for (size_t i = 0; i < stack_words; i++) {
         stack[i] = STACK_PATTERN;
@@ -299,21 +307,29 @@ bool task_in_interrupt(void)
 void task_check_can_sleep(uint32_t state)
 {
     if (current_task == NULL) {
-        kernel_panic("cannot sleep before kernel_start", "");
+        kernel_panic("cannot wait before kernel_start", "");
     }
-    if (state != 0 || task_in_interrupt()) {
-        kernel_panic("cannot sleep in a critical section or interrupt: ",
-                     current_task->name);
+    if (task_in_interrupt()) {
+        kernel_panic("cannot wait in an interrupt, over ", current_task->name);
+    }
+    if (state != 0) {
+        kernel_panic("cannot wait in a critical section: ", current_task->name);
+    }
+}
+
+void task_check_can_wait(uint32_t timeout, uint32_t state)
+{
+    if (timeout == NO_WAIT) {
+        return;
+    }
+    task_check_can_sleep(state);
+    if (timeout > TASK_MAX_DELAY && timeout != WAIT_FOREVER) {
+        kernel_panic("timeout too long: ", current_task->name);
     }
 }
 
 bool task_wait(list_node_t *waiters, uint32_t timeout, uint32_t state)
 {
-    task_check_can_sleep(state);
-    if (timeout > TASK_MAX_DELAY && timeout != WAIT_FOREVER) {
-        kernel_panic("timeout too long: ", current_task->name);
-    }
-
     task_t *self = current_task;
     sched_wait(self, waiters, timeout != WAIT_FOREVER, kernel_ticks + timeout + 1);
     task_request_switch();

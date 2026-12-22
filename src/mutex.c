@@ -30,8 +30,7 @@ static void remove_from_held(mutex_t *mutex, task_t *task)
 
 /* Raises the owner to the waiting task's priority. If that owner is itself
    waiting for another mutex, the same goes for the owner of that one, and so
-   on. In a deadlock the owners form a circle, but the second time round they
-   already have the priority, so this still ends. */
+   on. */
 static void raise_owners(mutex_t *mutex, unsigned priority)
 {
     while (mutex != NULL && mutex->owner->priority < priority) {
@@ -55,6 +54,20 @@ static unsigned priority_needed(const task_t *task)
     return priority;
 }
 
+/* Follows the chain of owners that a task would have to wait for. If it leads
+   back to that task, none of them could ever go on. Such a circle can only be
+   closed by a new wait, so checking each one before it starts finds them all,
+   and the chain itself always has an end. */
+static void check_deadlock(const task_t *task, const mutex_t *wanted)
+{
+    for (const mutex_t *mutex = wanted; mutex != NULL;
+         mutex = mutex->owner->blocked_on) {
+        if (mutex->owner == task) {
+            kernel_panic_deadlock(task, wanted);
+        }
+    }
+}
+
 void mutex_lock(mutex_t *mutex)
 {
     uint32_t state = critical_enter();
@@ -68,6 +81,7 @@ void mutex_lock(mutex_t *mutex)
     if (mutex->owner == NULL) {
         set_owner(mutex, self);
     } else {
+        check_deadlock(self, mutex);
         self->blocked_on = mutex;
         sched_wait(self, &mutex->waiters, false, 0);
         raise_owners(mutex, self->priority);

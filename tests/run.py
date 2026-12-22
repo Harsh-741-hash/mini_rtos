@@ -25,12 +25,16 @@ EXPECTED = {
     "selftest_hang": "hang",
     "selftest_fault": "fault",
     "selftest_fault_psp": "fault",
+    "selftest_fault_irq": "fault",
     "selftest_badstack": "fault",
     "selftest_task_return": "fault",
     "selftest_small_stack": "fault",
     "selftest_bad_priority": "fault",
     "selftest_delay_critical": "fault",
     "selftest_wait_in_irq": "fault",
+    "selftest_wait_early": "fault",
+    "selftest_task_twice": "fault",
+    "selftest_deadlock": "fault",
     "selftest_mutex_thief": "fault",
     "selftest_mutex_twice": "fault",
     "selftest_mutex_irq": "fault",
@@ -48,8 +52,17 @@ EXPECTED_TEXT = {
     "selftest_task_return": "task returned: bad\n",
     "selftest_small_stack": "stack too small: tiny\n",
     "selftest_bad_priority": "priority out of range: zero\n",
-    "selftest_delay_critical": "cannot sleep in a critical section or interrupt: sleeper\n",
-    "selftest_wait_in_irq": "cannot sleep in a critical section or interrupt: victim\n",
+    "selftest_delay_critical": "cannot wait in a critical section: sleeper\n",
+    "selftest_wait_in_irq": "cannot wait in an interrupt, over victim\n",
+    "selftest_wait_early": "cannot wait before kernel_start\nthe vector table is intact\n",
+    "selftest_fault_irq": "in    interrupt 3\nover  innocent\n",
+    "selftest_task_twice": "task or stack used twice: second\n",
+    "selftest_deadlock": (
+        "deadlock\n"
+        "blue waits for a mutex held by red\n"
+        "red waits for a mutex held by green\n"
+        "green waits for a mutex held by blue\n"
+    ),
     "selftest_mutex_thief": "mutex unlocked by a task that does not hold it: thief\n",
     "selftest_mutex_twice": "mutex locked twice: greedy\n",
     "selftest_mutex_irq": "mutex unlocked in an interrupt, over holder\n",

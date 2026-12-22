@@ -20,7 +20,8 @@
 #define TASK_MAX_DELAY 0x7FFFFFFEu
 
 /* Timeouts for the calls that wait for something. Any other value is a number
-   of ticks, counted as in task_delay(). */
+   of ticks, counted as in task_delay(). Anything but NO_WAIT is for tasks only,
+   outside critical sections. */
 #define NO_WAIT      0u
 #define WAIT_FOREVER 0xFFFFFFFFu
 
@@ -34,6 +35,7 @@ typedef struct task {
     uint32_t guard;   /* address of the protected 32 bytes in the stack */
     list_node_t *waiters; /* the list that wait_node is in */
     void *wait_item;      /* used by queues */
+    struct task *next_task;   /* the one created before it */
     struct mutex *held;       /* the mutexes it owns */
     struct mutex *blocked_on; /* the mutex it waits for */
     uint32_t wake_tick;

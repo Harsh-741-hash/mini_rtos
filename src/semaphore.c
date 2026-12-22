@@ -17,6 +17,7 @@ void semaphore_init(semaphore_t *semaphore, uint32_t initial, uint32_t max)
 bool semaphore_take(semaphore_t *semaphore, uint32_t timeout)
 {
     uint32_t state = critical_enter();
+    task_check_can_wait(timeout, state);
 
     if (semaphore->count > 0) {
         semaphore->count--;

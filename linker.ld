@@ -11,6 +11,10 @@ MEMORY
 /* The stack grows down, so it starts just past the end of RAM. */
 _estack = ORIGIN(RAM) + LENGTH(RAM);
 
+/* Main and all interrupt handlers share this stack. Nothing checks it while the
+   program runs, but at least the variables must leave this much room for it. */
+_main_stack_size = 2K;
+
 SECTIONS
 {
   .text :
@@ -54,3 +58,5 @@ SECTIONS
     _ebss = .;
   } > RAM
 }
+
+ASSERT(_ebss + _main_stack_size <= _estack, "not enough RAM left for the main stack")

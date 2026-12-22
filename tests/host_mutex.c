@@ -6,6 +6,7 @@
 #include "mutex.h"
 #include "sched.h"
 
+#include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -34,6 +35,42 @@ void kernel_panic(const char *why, const char *who)
 {
     printf("FAIL panic: %s%s\n", why, who);
     exit(1);
+}
+
+static jmp_buf after_deadlock;
+void kernel_panic_deadlock(const task_t *task, const mutex_t *wanted)
+{
+    (void)task;
+    (void)wanted;
+    longjmp(after_deadlock, 1);
+}
+
+static bool lock_reports_deadlock(mutex_t *mutex)
+{
+    if (setjmp(after_deadlock) != 0) {
+        return true;
+    }
+    mutex_lock(mutex);
+    return false;
+}
+
+/* Worked out from the other end: mark every task that directly or indirectly
+   waits for this one, until nothing changes. Then see if the owner is marked. */
+static bool would_deadlock(const task_t *task, const mutex_t *wanted)
+{
+    bool waits[TASKS] = {false};
+    waits[task - tasks] = true;
+    for (bool changed = true; changed;) {
+        changed = false;
+        for (int i = 0; i < TASKS; i++) {
+            if (!waits[i] && tasks[i].blocked_on != NULL
+                && waits[tasks[i].blocked_on->owner - tasks]) {
+                waits[i] = true;
+                changed = true;
+            }
+        }
+    }
+    return wanted->owner != NULL && waits[wanted->owner - tasks];
 }
 
 /* The rule itself, worked out the slow way: start from the tasks' own
@@ -87,7 +124,7 @@ static bool is_first_of_its_priority(const task_t *task)
 
 int main(void)
 {
-    long handovers = 0, chains = 0;
+    long handovers = 0, chains = 0, deadlocks = 0;
 
     for (unsigned episode = 0; episode < EPISODES; episode++) {
         srand(episode);
@@ -128,13 +165,19 @@ int main(void)
                 if (mutex->owner != NULL && mutex->owner->blocked_on != NULL) {
                     chains++;
                 }
-                mutex_lock(mutex);
+                bool expected = would_deadlock(current_task, mutex);
+                CHECK(lock_reports_deadlock(mutex) == expected);
+                if (expected) {
+                    deadlocks++;
+                    break; /* the kernel would have stopped here */
+                }
                 CHECK((mutex->owner == current_task) == current_task->is_ready);
             }
             check_priorities();
         }
     }
-    CHECK(handovers > 10000 && chains > 10000); /* both did happen */
+    /* All of them did happen. */
+    CHECK(handovers > 10000 && chains > 1000 && deadlocks > 1000);
     printf("ok    host_mutex\n");
     return 0;
 }

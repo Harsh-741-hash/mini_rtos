@@ -8,13 +8,13 @@
 #define STACK_WORDS  128
 #define NVIC_ISER0   (*(volatile uint32_t *)0xE000E100u)
 #define NVIC_ISPR0   (*(volatile uint32_t *)0xE000E200u)
-#define UART0_TX_BIT (1u << 1)
+#define UART1_TX_BIT (1u << 3)
 
 static task_t task;
 static uint32_t stack[STACK_WORDS];
 static mutex_t mutex;
 
-void UART0_TX_Handler(void)
+void UART1_TX_Handler(void)
 {
     mutex_unlock(&mutex);
 }
@@ -23,8 +23,8 @@ static void run(void *arg)
 {
     (void)arg;
     mutex_lock(&mutex);
-    NVIC_ISER0 = UART0_TX_BIT;
-    NVIC_ISPR0 = UART0_TX_BIT;
+    NVIC_ISER0 = UART1_TX_BIT;
+    NVIC_ISPR0 = UART1_TX_BIT;
     __asm__ volatile("dsb\n isb");
     test_pass();
 }

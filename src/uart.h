@@ -20,7 +20,9 @@ void uart_put_dec(uint32_t value);
 /* From now on, puts every character that arrives into a queue of char. */
 void uart_receive_into(queue_t *queue);
 
-/* How many characters were lost because that queue was full. */
+/* How many characters were lost because that queue was full, or at least how
+   many because the interrupt came too late: the UART only says that it happened,
+   not how often. */
 uint32_t uart_receive_dropped(void);
 
 #endif

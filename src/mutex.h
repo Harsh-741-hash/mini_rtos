@@ -8,7 +8,8 @@
    priority, so that tasks in between cannot hold both of them up.
 
    This does not prevent deadlock: if two tasks each hold a mutex that the
-   other one wants, both wait forever. Always lock several in the same order. */
+   other one wants, neither can go on. The kernel then stops and names them.
+   Always lock several in the same order. */
 typedef struct mutex {
     task_t *owner;
     list_node_t waiters;

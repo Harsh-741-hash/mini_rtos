@@ -58,6 +58,7 @@ void queue_init(queue_t *queue, void *buffer, size_t item_size,
 bool queue_send(queue_t *queue, const void *item, uint32_t timeout)
 {
     uint32_t state = critical_enter();
+    task_check_can_wait(timeout, state);
 
     task_t *receiver = task_wake_one(&queue->receivers);
     if (receiver != NULL) {
@@ -82,6 +83,7 @@ bool queue_send(queue_t *queue, const void *item, uint32_t timeout)
 bool queue_receive(queue_t *queue, void *item, uint32_t timeout)
 {
     uint32_t state = critical_enter();
+    task_check_can_wait(timeout, state);
 
     if (queue->count > 0) {
         take_first(queue, item);

@@ -19,6 +19,7 @@ typedef struct {
 
 #define STATE_TX_FULL (1u << 0)
 #define STATE_RX_FULL (1u << 1)
+#define STATE_RX_LOST (1u << 3) /* one was overwritten; write 1 to clear */
 #define CTRL_TX_EN    (1u << 0)
 #define CTRL_RX_EN    (1u << 1)
 #define CTRL_RX_IRQ   (1u << 3)
@@ -105,6 +106,11 @@ void UART0_RX_Handler(void)
 {
     /* Clear first: a character that arrives after this sets it again. */
     UART0->INTSTATUS = INT_RX;
+
+    if (UART0->STATE & STATE_RX_LOST) {
+        UART0->STATE = STATE_RX_LOST;
+        dropped++;
+    }
 
     while (UART0->STATE & STATE_RX_FULL) {
         char c = (char)UART0->DATA;

@@ -55,6 +55,7 @@ void PendSV_Handler(void) DEFAULT_HANDLER;
 void SysTick_Handler(void) DEFAULT_HANDLER;
 void UART0_RX_Handler(void) DEFAULT_HANDLER;
 void UART0_TX_Handler(void) DEFAULT_HANDLER;
+void UART1_TX_Handler(void) DEFAULT_HANDLER;
 void TIMER0_Handler(void) DEFAULT_HANDLER;
 
 typedef void (*handler_t)(void);
@@ -82,7 +83,9 @@ static const handler_t vector_table[SYSTEM_VECTORS + BOARD_IRQS] = {
     /* Board interrupts */
     [SYSTEM_VECTORS + 0] = UART0_RX_Handler,
     [SYSTEM_VECTORS + 1] = UART0_TX_Handler,
-    [SYSTEM_VECTORS + 2 ... SYSTEM_VECTORS + 7] = Default_Handler,
+    [SYSTEM_VECTORS + 2] = Default_Handler,
+    [SYSTEM_VECTORS + 3] = UART1_TX_Handler,
+    [SYSTEM_VECTORS + 4 ... SYSTEM_VECTORS + 7] = Default_Handler,
     [SYSTEM_VECTORS + 8] = TIMER0_Handler,
     [SYSTEM_VECTORS + 9 ... SYSTEM_VECTORS + BOARD_IRQS - 1] = Default_Handler,
 };

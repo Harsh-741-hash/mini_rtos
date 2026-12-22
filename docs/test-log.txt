@@ -1,0 +1,118 @@
+Output of a full run from a fresh copy, 22 December 2026
+
+$ qemu-system-arm --version
+QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)
+
+$ arm-none-eabi-gcc --version
+arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119
+
+$ make
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/fault.c -o build/fault.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/main.c -o build/main.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/mutex.c -o build/mutex.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/queue.c -o build/queue.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/sched.c -o build/sched.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/semaphore.c -o build/semaphore.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/startup.c -o build/startup.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/task.c -o build/task.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -MMD -MP -c src/uart.c -o build/uart.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -nostdlib -T linker.ld -Wl,--gc-sections,--fatal-warnings -Wl,-Map=build/mini-rtos.map build/fault.o build/main.o build/mutex.o build/queue.o build/sched.o build/semaphore.o build/startup.o build/task.o build/uart.o -lgcc -o build/mini-rtos.elf
+arm-none-eabi-size build/mini-rtos.elf
+   text	   data	    bss	    dec	    hex	filename
+   5736	      0	   3636	   9372	   249c	build/mini-rtos.elf
+
+$ make analyze
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -O2 -fanalyzer -Wshadow -Wconversion -Wundef \
+	-Wstrict-prototypes -Wcast-align=strict -c src/fault.c -o /dev/null
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -O2 -fanalyzer -Wshadow -Wconversion -Wundef \
+	-Wstrict-prototypes -Wcast-align=strict -c src/main.c -o /dev/null
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -O2 -fanalyzer -Wshadow -Wconversion -Wundef \
+	-Wstrict-prototypes -Wcast-align=strict -c src/mutex.c -o /dev/null
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -O2 -fanalyzer -Wshadow -Wconversion -Wundef \
+	-Wstrict-prototypes -Wcast-align=strict -c src/queue.c -o /dev/null
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -O2 -fanalyzer -Wshadow -Wconversion -Wundef \
+	-Wstrict-prototypes -Wcast-align=strict -c src/sched.c -o /dev/null
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -O2 -fanalyzer -Wshadow -Wconversion -Wundef \
+	-Wstrict-prototypes -Wcast-align=strict -c src/semaphore.c -o /dev/null
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -O2 -fanalyzer -Wshadow -Wconversion -Wundef \
+	-Wstrict-prototypes -Wcast-align=strict -c src/startup.c -o /dev/null
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -O2 -fanalyzer -Wshadow -Wconversion -Wundef \
+	-Wstrict-prototypes -Wcast-align=strict -c src/task.c -o /dev/null
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -std=gnu11 -O1 -g -ffreestanding -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -O2 -fanalyzer -Wshadow -Wconversion -Wundef \
+	-Wstrict-prototypes -Wcast-align=strict -c src/uart.c -o /dev/null
+
+$ make -j4 -s test
+ok    host_sched
+ok    host_mutex
+ok    mini-rtos
+ok    test_critical
+ok    test_delay
+ok    test_early_irq
+ok    test_inherit
+ok    test_interrupt
+ok    test_inversion
+ok    test_mutex
+ok    test_preempt
+ok    test_priority
+ok    test_queue
+ok    test_queue_timeout
+ok    test_race
+ok    test_registers
+ok    test_semaphore
+ok    test_stack_usage
+ok    test_start_storm
+ok    test_startup
+ok    test_stress
+ok    test_switch
+ok    test_tick
+ok    test_uart
+ok    test_uart_rx
+ok    test_wrap
+ok    selftest_bad_priority
+ok    selftest_badstack
+ok    selftest_delay_critical
+ok    selftest_fail
+ok    selftest_fault
+ok    selftest_fault_psp
+ok    selftest_hang
+ok    selftest_mutex_irq
+ok    selftest_mutex_thief
+ok    selftest_mutex_twice
+ok    selftest_overflow
+ok    selftest_overflow_edge
+ok    selftest_overflow_irq
+ok    selftest_overflow_jump
+ok    selftest_overflow_no_mpu
+ok    selftest_small_stack
+ok    selftest_task_return
+ok    selftest_wait_in_irq
+42 of 42 passed
+
+The measurements in the README:
+
+$ qemu-system-arm -M mps2-an385 -display none -monitor none -serial stdio -semihosting -icount shift=5,sleep=off -kernel build/tests/test_race.elf
+additions lost without protection: 400216
+PASS
+
+$ qemu-system-arm -M mps2-an385 -display none -monitor none -serial stdio -semihosting -icount shift=5,sleep=off -kernel build/tests/test_inversion.elf
+ticks waited with a semaphore: 55, with a mutex: 5
+PASS
+
+The stress test, one seed at a time:
+
+seed 1: mutex locks 3941, priority found raised 1050, timeouts 778, history 0xca9b4db0 PASS
+seed 2: mutex locks 3788, priority found raised 1272, timeouts 910, history 0x07326919 PASS
+seed 3: mutex locks 3825, priority found raised 1255, timeouts 853, history 0xff896b9c PASS
+seed 4: mutex locks 3911, priority found raised 1048, timeouts 950, history 0x8798c557 PASS
+seed 5: mutex locks 3694, priority found raised 583, timeouts 895, history 0x2a653e1d PASS
+seed 6: mutex locks 3634, priority found raised 851, timeouts 843, history 0xd6465b5b PASS
+seed 7: mutex locks 3951, priority found raised 1458, timeouts 948, history 0x8fbc36b6 PASS
+seed 8: mutex locks 3666, priority found raised 582, timeouts 941, history 0xbe0d1abc PASS
+seed 9: mutex locks 3724, priority found raised 1082, timeouts 850, history 0xcb718789 PASS
+seed 10: mutex locks 3890, priority found raised 1084, timeouts 909, history 0xe4d0cbdb PASS
+seed 11: mutex locks 3917, priority found raised 659, timeouts 849, history 0x2d513c9a PASS
+seed 12: mutex locks 3673, priority found raised 582, timeouts 887, history 0x2638daf8 PASS
+seed 100: mutex locks 3747, priority found raised 1051, timeouts 868, history 0x1e717022 PASS
+seed 101: mutex locks 3994, priority found raised 680, timeouts 913, history 0xc54413b8 PASS
+seed 102: mutex locks 4007, priority found raised 933, timeouts 884, history 0x3b375687 PASS
+seed 103: mutex locks 3836, priority found raised 1134, timeouts 849, history 0x8cacbbd7 PASS

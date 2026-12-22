@@ -83,9 +83,9 @@ static void run_high(void *arg)
     }
 
     uart_puts("ticks waited with a semaphore: ");
-    uart_put_hex(waited[0]);
+    uart_put_dec(waited[0]);
     uart_puts(", with a mutex: ");
-    uart_put_hex(waited[1]);
+    uart_put_dec(waited[1]);
     uart_puts("\n");
     CHECK(waited[0] >= MEDIUM_TICKS);
     CHECK(waited[1] < MEDIUM_TICKS / 2);

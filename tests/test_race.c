@@ -40,7 +40,7 @@ static void worker(void *arg)
     }
 
     uart_puts("additions lost without protection: ");
-    uart_put_hex(2 * ADDS - unprotected);
+    uart_put_dec(2 * ADDS - unprotected);
     uart_puts("\n");
     CHECK(unprotected < 2 * ADDS);
     CHECK(protected == 2 * ADDS);

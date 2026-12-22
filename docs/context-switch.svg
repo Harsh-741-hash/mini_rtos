@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328" role="img" aria-label="A context switch from task A to task B in six steps, with the stack of each task">
+  <rect width="900" height="470" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+
+  <!-- Task A's stack -->
+  <text x="130" y="38" text-anchor="middle" font-size="16" font-weight="600">Task A's stack</text>
+  <g stroke="#57606a">
+    <rect x="35" y="55" width="190" height="50" fill="#f6f8fa"/>
+    <rect x="35" y="105" width="190" height="95" fill="#cfe3ff"/>
+    <rect x="35" y="200" width="190" height="75" fill="#ffe0b8"/>
+    <rect x="35" y="275" width="190" height="60" fill="#ffffff"/>
+    <rect x="35" y="335" width="190" height="42" fill="#ffd1d1"/>
+    <rect x="35" y="377" width="190" height="42" fill="#f6f8fa"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="130" y="85">the task's own data</text>
+    <text x="130" y="138">xPSR, PC, LR, R12</text>
+    <text x="130" y="157">R3 to R0</text>
+    <text x="130" y="184" font-size="12">saved in step 2</text>
+    <text x="130" y="232">R11 to R4</text>
+    <text x="130" y="259" font-size="12">saved in step 3</text>
+    <text x="130" y="310">unused</text>
+    <text x="130" y="361">guard, 32 bytes</text>
+    <text x="130" y="403">spare, at least 32 bytes</text>
+  </g>
+
+  <!-- Task B's stack -->
+  <text x="770" y="38" text-anchor="middle" font-size="16" font-weight="600">Task B's stack</text>
+  <g stroke="#57606a">
+    <rect x="675" y="55" width="190" height="50" fill="#f6f8fa"/>
+    <rect x="675" y="105" width="190" height="95" fill="#cfe3ff"/>
+    <rect x="675" y="200" width="190" height="75" fill="#ffe0b8"/>
+    <rect x="675" y="275" width="190" height="60" fill="#ffffff"/>
+    <rect x="675" y="335" width="190" height="42" fill="#ffd1d1"/>
+    <rect x="675" y="377" width="190" height="42" fill="#f6f8fa"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="770" y="85">the task's own data</text>
+    <text x="770" y="138">xPSR, PC, LR, R12</text>
+    <text x="770" y="157">R3 to R0</text>
+    <text x="770" y="184" font-size="12">loaded in step 6</text>
+    <text x="770" y="232">R11 to R4</text>
+    <text x="770" y="259" font-size="12">loaded in step 5</text>
+    <text x="770" y="310">unused</text>
+    <text x="770" y="361">guard, 32 bytes</text>
+    <text x="770" y="403">spare, at least 32 bytes</text>
+  </g>
+
+  <!-- Steps -->
+  <g stroke="#57606a">
+    <rect x="260" y="55" width="380" height="50" rx="6" fill="#f6f8fa"/>
+    <rect x="260" y="118" width="380" height="50" rx="6" fill="#cfe3ff"/>
+    <rect x="260" y="181" width="380" height="50" rx="6" fill="#ffe0b8"/>
+    <rect x="260" y="244" width="380" height="50" rx="6" fill="#ffe0b8"/>
+    <rect x="260" y="307" width="380" height="50" rx="6" fill="#ffe0b8"/>
+    <rect x="260" y="370" width="380" height="50" rx="6" fill="#cfe3ff"/>
+  </g>
+  <g font-weight="600">
+    <text x="275" y="76">1. A switch is requested, so PendSV is pending</text>
+    <text x="275" y="139">2. The CPU enters PendSV</text>
+    <text x="275" y="202">3. PendSV saves the other registers</text>
+    <text x="275" y="265">4. pick_next_task() chooses B</text>
+    <text x="275" y="328">5. PendSV loads B's registers</text>
+    <text x="275" y="391">6. The CPU leaves PendSV</text>
+  </g>
+  <g font-size="13">
+    <text x="275" y="95">by the tick, or by a call that blocks or wakes a task</text>
+    <text x="275" y="158">and saves 8 registers on A's stack by itself</text>
+    <text x="275" y="221">and keeps A's stack pointer in its task_t</text>
+    <text x="275" y="284">after checking A's stack, then moves the guard to B</text>
+    <text x="275" y="347">and points PSP at what is left on B's stack</text>
+    <text x="275" y="410">and loads the last 8 registers, so B carries on</text>
+  </g>
+
+  <!-- Legend -->
+  <g stroke="#57606a">
+    <rect x="260" y="437" width="14" height="14" fill="#cfe3ff"/>
+    <rect x="400" y="437" width="14" height="14" fill="#ffe0b8"/>
+  </g>
+  <g font-size="12">
+    <text x="35" y="449">Higher addresses are at the top.</text>
+    <text x="281" y="449">done by the CPU</text>
+    <text x="421" y="449">done by the kernel</text>
+  </g>
+</svg>

@@ -106,17 +106,27 @@ task_t *sched_first_waiting(const list_node_t *waiters)
     return list_is_empty(waiters) ? NULL : waiting_task_of(waiters->next);
 }
 
-task_t *sched_wake_one(list_node_t *waiters)
+task_t *sched_next_waiting(const task_t *task)
 {
-    task_t *task = sched_first_waiting(waiters);
-    if (task == NULL) {
-        return NULL;
-    }
+    list_node_t *next = task->wait_node.next;
+    return next == task->waiters ? NULL : waiting_task_of(next);
+}
+
+void sched_wake(task_t *task)
+{
     list_remove(&task->wait_node);
     if (task->is_delayed) {
         list_remove(&task->node); /* the timeout no longer matters */
     }
     sched_make_ready(task);
+}
+
+task_t *sched_wake_one(list_node_t *waiters)
+{
+    task_t *task = sched_first_waiting(waiters);
+    if (task != NULL) {
+        sched_wake(task);
+    }
     return task;
 }
 

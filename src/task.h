@@ -34,7 +34,7 @@ typedef struct task {
     uint32_t *stack;  /* its lowest address, where an overflow arrives */
     uint32_t guard;   /* address of the protected 32 bytes in the stack */
     list_node_t *waiters; /* the list that wait_node is in */
-    void *wait_item;      /* used by queues */
+    void *wait_item;      /* used by queues and events */
     struct task *next_task;   /* the one created before it */
     struct mutex *held;       /* the mutexes it owns */
     struct mutex *blocked_on; /* the mutex it waits for */
